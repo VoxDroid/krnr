@@ -2,7 +2,7 @@
 set -euo pipefail
 
 echo "Running gofmt -s -w ."
-gofmt -w .
+gofmt -s -w .
 
 if command -v goimports >/dev/null 2>&1; then
   echo "Running goimports -w ."

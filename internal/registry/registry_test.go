@@ -368,3 +368,27 @@ func TestRepository_Search_FindsDemo(t *testing.T) {
 		t.Fatalf("expected 'beta' in search results")
 	}
 }
+
+func TestSearchCommandSetsEscapesWildcards(t *testing.T) {
+	tdb := filepath.Join(t.TempDir(), "wild.db")
+	t.Setenv(config.EnvKRNRDB, tdb)
+	conn, err := db.InitDB()
+	if err != nil {
+		t.Fatalf("InitDB: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if err := db.ApplyMigrations(conn); err != nil {
+		t.Fatalf("ApplyMigrations: %v", err)
+	}
+	repo := NewRepository(conn)
+	if _, err := repo.CreateCommandSet("alpha", nil, nil, nil, []string{"echo hi"}); err != nil {
+		t.Fatalf("CreateCommandSet: %v", err)
+	}
+	res, err := repo.SearchCommandSets("%")
+	if err != nil {
+		t.Fatalf("SearchCommandSets: %v", err)
+	}
+	if len(res) != 0 {
+		t.Fatalf("expected 0 matches for literal %%, got %d", len(res))
+	}
+}

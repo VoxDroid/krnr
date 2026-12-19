@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 
 	"github.com/kballard/go-shellquote"
 )
@@ -18,7 +19,7 @@ var (
 // It respects $EDITOR (supporting arguments like "code --wait").
 // Defaults to notepad on Windows and vi on Unix.
 func OpenEditor(path string) error {
-	editor := os.Getenv("EDITOR")
+	editor := strings.TrimSpace(os.Getenv("EDITOR"))
 	if editor == "" {
 		if currentOS == "windows" {
 			editor = "notepad"

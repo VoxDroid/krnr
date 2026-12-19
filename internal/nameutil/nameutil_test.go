@@ -26,3 +26,13 @@ func TestValidateAndSanitizeName(t *testing.T) {
 		t.Fatalf("got (%q, %v), want (deploy, true)", got, changed)
 	}
 }
+
+func TestBidiAndFormatCharsRejectedAndSanitized(t *testing.T) {
+	if err := ValidateName("bad\u202Ename"); err == nil {
+		t.Fatalf("expected bidi override U+202E to fail ValidateName")
+	}
+	clean, changed := SanitizeName("good\u202Ename")
+	if !changed || clean != "goodname" {
+		t.Fatalf("expected U+202E stripped, got %q (changed=%v)", clean, changed)
+	}
+}

@@ -122,7 +122,7 @@ func PlanInstall(opts Options) ([]string, string, error) {
 		fmt.Sprintf("Ensure directory exists: %s", targetDir),
 		fmt.Sprintf("Copy krnr binary to: %s", target),
 	}
-	if opts.AddToPath {
+	if opts.AddToPath && currentOS != "windows" {
 		if !ContainsPath(os.Getenv("PATH"), targetDir) {
 			actions = append(actions, fmt.Sprintf("Add %s to PATH", targetDir))
 		}
@@ -196,6 +196,9 @@ func appendUnixPathProfile(dir string) (string, error) {
 	home, err := userHomeDir()
 	if err != nil || home == "" {
 		return "", fmt.Errorf("cannot determine home directory")
+	}
+	if strings.ContainsAny(dir, "\n\r\x00") {
+		return "", fmt.Errorf("invalid PATH directory: contains control characters")
 	}
 	rcPath := filepath.Join(home, ".profile")
 	safeDir := strings.ReplaceAll(dir, "'", "'\\''")
@@ -312,7 +315,8 @@ func Uninstall(_ bool) ([]string, error) {
 		if b, err := os.ReadFile(m.PathFile); err == nil {
 			var kept []string
 			for _, ln := range strings.Split(string(b), "\n") {
-				if !strings.Contains(ln, "# krnr") {
+				t := strings.TrimSpace(ln)
+				if !(strings.HasPrefix(t, "export PATH=") && strings.HasSuffix(t, "# krnr")) {
 					kept = append(kept, ln)
 				}
 			}

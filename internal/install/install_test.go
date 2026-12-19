@@ -289,3 +289,14 @@ func requireTrue(t *testing.T, cond bool, ctx string) {
 		t.Fatalf("assertion failed: %s", ctx)
 	}
 }
+
+func TestAppendUnixPathProfileRejectsControlChars(t *testing.T) {
+	tmp := t.TempDir()
+	orig := userHomeDir
+	t.Cleanup(func() { userHomeDir = orig })
+	userHomeDir = func() (string, error) { return tmp, nil }
+
+	if _, err := appendUnixPathProfile("/tmp/bad\necho pwned"); err == nil {
+		t.Fatalf("expected error for newline in PATH dir")
+	}
+}

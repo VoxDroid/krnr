@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="krnr" Language="1033" Version="$(var.ProductVersion)" Manufacturer="VoxDroid" UpgradeCode="PUT-GUID-HERE">
+  <Product Id="*" Name="krnr" Language="1033" Version="$(var.ProductVersion)" Manufacturer="VoxDroid" UpgradeCode="8E3B5D7A-4F92-4C1E-9A8B-2D6F0E1C3B5A">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine"/>
     <MediaTemplate EmbedCab="yes"/>
 
@@ -11,8 +11,8 @@
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFilesFolder">
         <Directory Id="INSTALLFOLDER" Name="krnr">
-          <Component Id="cmp_krnr_exe" Guid="PUT-GUID-0001">
-            <File Id="fil_krnr_exe" Source="$(var.BuildOutputPath)\\krnr.exe" KeyPath="yes"/>
+          <Component Id="cmp_krnr_exe" Guid="*">
+            <File Id="fil_krnr_exe" Source="$(var.BuildOutputPath)\krnr.exe" KeyPath="yes"/>
 
             <!-- Ensure the installation folder is removed during uninstall if empty -->
             <RemoveFolder Id="RemoveINSTALLFOLDER" On="uninstall"/>
@@ -20,7 +20,7 @@
           </Component>
 
           <!-- Component that appends the install folder to the SYSTEM PATH -->
-          <Component Id="cmp_env" Guid="PUT-GUID-0002">
+          <Component Id="cmp_env" Guid="*">
             <!-- Registry key used as a KeyPath so the component can be tracked reliably -->
             <RegistryValue Root="HKLM" Key="Software\VoxDroid\krnr" Name="InstalledEnv" Type="integer" Value="1" KeyPath="yes"/>
             <!-- Append INSTALLFOLDER to the system PATH (Part="last" keeps existing PATH entries first) -->
@@ -29,7 +29,7 @@
         </Directory>
       </Directory>
       <Directory Id="CommonProgramsFolder" Name="Programs">
-        <Component Id="cmp_shortcuts" Guid="PUT-GUID-0003">
+        <Component Id="cmp_shortcuts" Guid="*">
           <!-- Start Menu shortcut to launch krnr (per-machine in Common Programs) -->
           <Shortcut Id="sft_Krnr_StartMenu" Directory="CommonProgramsFolder" Name="krnr" Advertise="no" Target="[INSTALLFOLDER]krnr.exe" WorkingDirectory="INSTALLFOLDER"/>
 

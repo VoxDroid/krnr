@@ -26,7 +26,7 @@ Explore the interactive Command & Parameter Lab, searchable 23-command CLI refer
 
 - **Rebuilt 10-Mode Finite-State Bubble Tea TUI (`cmd/tui/ui`)**: Replaces legacy boolean-flag sprawl with a deterministic workbench (`Browse`, `Filter`, `Editor`, `Params`, `Run`, `Versions`, `Menu`, `MenuInput`, `Confirm`, `Help`) featuring Carbon Amber and High Contrast themes, inline `{{param}}` prompting, live stdin piping, and mandatory `[y/N]` confirmation modals on every destructive action.
 - **Hardened SQLite Core (`internal/db`, `internal/registry`)**: Enables `PRAGMA foreign_keys = ON`, WAL checkpointing, atomic metadata+command updates with single-snapshot versioning, cascading deletes (fixing orphaned tag/version rows), and `0700` data directory permissions.
-- **Safety & Sanitization (`internal/security`, `internal/executor`, `internal/tui/sanitize`)**: Blocks destructive shell patterns (`rm -rf /`, `rm -fr /`, `rm -rf ~`, `chmod -R 777 /`, `curl|bash`, `wget|sh`, `mkfs`, raw device `dd`, fork bombs) unless explicitly overridden with `--force`, strips CSI/OSC/DCS escape sequences with bounded memory caps, and supports `env:VAR` parameter injection.
+- **Safety & Sanitization (`internal/security`, `internal/executor`, `internal/tui/sanitize`)**: Blocks destructive shell patterns (`rm -rf /`, `rm -fr /`, `rm -rf ~`, `chmod -R 777 /`, `curl|bash`, `wget|sh`, `mkfs`, `dd` (`if=`/`of=/dev/`), `apt-get remove`, `yum remove`, `wipefs`, fork bombs) unless explicitly overridden with `--force`, strips CSI/OSC/DCS escape sequences with bounded memory caps, and supports `env:VAR` parameter injection.
 - **Portable Export & Conflict-Safe Import (`internal/exporter`, `internal/importer`)**: Full authorship + tag export/import parity, SQLite header integrity validation before DB overwrite, and four conflict policies (`rename`, `skip`, `overwrite`, `merge --dedupe`).
 - **100.00% Go + LCOV Coverage & Modern CI/CD**: Race-tested across all 20 statement packages at 100.00% line, branch, region, and function coverage (plus Go Report Card A+ `gofmt -s`, `go vet`, and `gocyclo <= 15`), gated on every push and pull request.
 
@@ -112,7 +112,7 @@ krnr follows a clean four-layer architecture separating CLI/TUI presentation fro
 ```text
 +-------------------------------------------------------------------------+
 |  Layer 1: Entrypoints & Presentation                                    |
-|  main.go  |  cmd/ (18 Cobra commands)  |  cmd/tui/ui/ (10-mode FSM TUI) |
+|  main.go  |  cmd/ (18 top-level (23 runnable) Cobra commands)  |  cmd/tui/ui/ (10-mode FSM TUI) |
 +------------------------------------+------------------------------------+
                                      |
                                      v

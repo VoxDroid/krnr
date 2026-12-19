@@ -10,6 +10,8 @@
     <licenseUrl>https://opensource.org/licenses/MIT</licenseUrl>
     <projectUrl>https://github.com/VoxDroid/krnr</projectUrl>
     <tags>cli command-runner</tags>
+      <packageSourceUrl>https://github.com/VoxDroid/krnr</packageSourceUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
   </metadata>
   <files>
     <file src="tools\**" target="tools" />

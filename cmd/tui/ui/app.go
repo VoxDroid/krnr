@@ -546,7 +546,7 @@ func (a *App) handleRunEvent(m runEventMsg) (tea.Model, tea.Cmd) {
 	if m.closed {
 		a.runActive = false
 		a.runHandle = nil
-		a.runScroll = maxInt(0, len(a.runLines)-maxInt(2, a.height-12))
+		a.runScroll = maxInt(0, len(a.runLines)-a.runMaxOut())
 		return a, nil
 	}
 	if m.ev.Err != nil {
@@ -561,6 +561,15 @@ func (a *App) handleRunEvent(m runEventMsg) (tea.Model, tea.Cmd) {
 	return a, nil
 }
 
+func (a *App) runMaxOut() int {
+	toastH := 0
+	if a.toast != "" {
+		toastH = 1
+	}
+	bodyH := maxInt(1, a.height-2-toastH)
+	return maxInt(2, bodyH-8)
+}
+
 func (a *App) updateRun(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	if !a.runActive {
@@ -572,7 +581,7 @@ func (a *App) updateRun(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				a.runScroll--
 			}
 		case "down", "j":
-			if a.runScroll < len(a.runLines)-1 {
+			if a.runScroll < maxInt(0, len(a.runLines)-a.runMaxOut()) {
 				a.runScroll++
 			}
 		}
@@ -729,8 +738,9 @@ func (a *App) activateMenu(action MenuAction) (tea.Model, tea.Cmd) {
 		a.toggleTheme()
 		a.mode = ModeBrowse
 	case MenuReload:
-		a.refreshRegistry()
-		a.setToast("Registry reloaded", false)
+		if a.refreshRegistry() {
+			a.setToast("Registry reloaded", false)
+		}
 		a.mode = ModeBrowse
 	}
 	return a, nil

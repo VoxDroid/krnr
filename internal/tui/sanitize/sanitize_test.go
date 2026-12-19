@@ -51,3 +51,14 @@ func TestRunOutputStrictSGRAndUnmatchedESC(t *testing.T) {
 		t.Fatalf("expected SGR preserved and C1 stripped, got %q", got)
 	}
 }
+
+func TestAdversarialRawC1AndUnterminatedOSC(t *testing.T) {
+	// Raw single-byte 0x9d (invalid UTF-8) and unterminated OSC payload must not survive
+	got := RunOutput("ok\x9dtitle\x1b]0;pwned-payload\nafter")
+	if strings.Contains(got, "pwned") || strings.Contains(got, "\x9d") {
+		t.Fatalf("expected raw C1 and unterminated OSC payload stripped, got %q", got)
+	}
+	if !strings.Contains(got, "after") {
+		t.Fatalf("expected text after newline preserved, got %q", got)
+	}
+}

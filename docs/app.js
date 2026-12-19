@@ -11,7 +11,7 @@
     themeBtn.addEventListener("click", () => {
       const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
       root.setAttribute("data-theme", next);
-      localStorage.setItem("krnr-docs-theme", next);
+      try { localStorage.setItem("krnr-docs-theme", next); } catch (_) {}
       themeBtn.textContent = next === "dark" ? "Light Mode" : "Dark Mode";
     });
   }
@@ -69,7 +69,7 @@
   const DANGEROUS_PATTERNS = [
     { re: /\brm\s+((-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)|(-[a-z]*r\s+-[a-z]*f|-[a-z]*f\s+-[a-z]*r)|(--recursive\s+--force|--force\s+--recursive))\s+(\/|~|\$HOME)/i, reason: "recursive root/home deletion (rm -rf)" },
     { re: /\bmkfs(\.[a-z0-9]+)?\b/i, reason: "filesystem formatting (mkfs)" },
-    { re: /\bdd\b[^;&|]*\bif=/i, reason: "raw block device write (dd if=...)" },
+    { re: /\bdd\b[^;&|]*\b(if=|of=\/dev\/)/i, reason: "raw block device write (dd if=...)" },
     { re: /:\(\)\s*\{/, reason: "fork bomb detected" },
     { re: /\bapt-get\s+remove\s+/i, reason: "package manager bulk removal (apt-get remove)" },
     { re: /\byum\s+remove\s+/i, reason: "package manager bulk removal (yum remove)" },
@@ -195,7 +195,7 @@
     if (confirm) lines.push(`Run '${p.name}' (${p.cmds.length} commands)? [y/N]: y`);
     let blockedCount = 0;
     p.cmds.forEach((raw, idx) => {
-      const resolved = raw.replace(/\{\{([A-Za-z0-9_.-]+)\}\}/g, (_, k) => vals[k] || `{{${k}}}`);
+      const resolved = raw.replace(/\{\{([A-Za-z0-9_.-]+)\}\}/g, (_, k) => Object.prototype.hasOwnProperty.call(vals, k) ? vals[k] : `{{${k}}}`);
       const verdict = checkAllowed(resolved);
       if (!suppress) lines.push(`-> ${resolved}`);
       if (!verdict.allowed && !force) {
@@ -269,6 +269,10 @@
       const active = b === btn;
       b.classList.toggle("active", active);
       b.setAttribute("aria-selected", String(active));
+      if (active) {
+        const panel = document.getElementById("tuiShotPanel");
+        if (panel && b.id) panel.setAttribute("aria-labelledby", b.id);
+      }
       b.setAttribute("tabindex", active ? "0" : "-1");
     });
     const info = shots[btn.getAttribute("data-shot")];

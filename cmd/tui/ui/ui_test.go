@@ -638,3 +638,40 @@ func TestConfirmImportDBOverwriteReopenFailure(t *testing.T) {
 		t.Fatalf("expected reopen failure toast in browse mode, got err=%v toast=%q mode=%v", app.toastIsErr, app.toast, app.mode)
 	}
 }
+
+func TestAdversarialAudit2TUIBranches(t *testing.T) {
+	m := modelpkg.New(&fakeReg{}, &fakeExec{}, &fakeIE{}, &fakeInst{})
+	app := NewModel(m)
+	app.Update(tea.WindowSizeMsg{Width: 40, Height: 12})
+
+	// Empty filter message
+	app.filterQuery = "nonexistent-xyz"
+	app.filtered = nil
+	if v := app.View(); !strings.Contains(v, "No sets match") {
+		t.Fatalf("expected filter empty message, got %q", v)
+	}
+
+	// Narrow confirm hint (< 37 cols)
+	app.openConfirm(ConfirmDeleteSet, "Delete", "Delete set?", "a", 0, ModeBrowse)
+	if v := app.View(); !strings.Contains(v, "[y/Enter]") {
+		t.Fatalf("expected compact confirm hint at 40x12, got %q", v)
+	}
+
+	// runMaxOut with toast + scroll down when lines exceed viewport
+	app.mode = ModeRun
+	app.runActive = false
+	app.setToast("done", false)
+	app.runLines = make([]string, 30)
+	for i := range app.runLines {
+		app.runLines[i] = "line"
+	}
+	app.runScroll = 0
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	if app.runScroll != 1 {
+		t.Fatalf("expected runScroll=1, got %d", app.runScroll)
+	}
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
+	if app.runScroll != 0 {
+		t.Fatalf("expected runScroll=0, got %d", app.runScroll)
+	}
+}
