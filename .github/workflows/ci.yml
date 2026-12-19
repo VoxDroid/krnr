@@ -15,19 +15,31 @@ concurrency:
 
 jobs:
   coverage-and-lint:
-    name: Go 1.25.5 (Race + 100% LCOV + Vet)
+    name: Go 1.25.5 (Race + 100% LCOV + Report Card)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.25.5"
+          go-version-file: go.mod
           cache: true
+      - name: Check gofmt -s formatting
+        run: |
+          UNFMT=$(gofmt -s -l .)
+          if [ -n "${UNFMT}" ]; then
+            echo "ERROR: Unformatted Go files:"
+            echo "${UNFMT}"
+            exit 1
+          fi
       - name: Run go vet
         run: go vet ./...
+      - name: Check cyclomatic complexity (gocyclo <= 15)
+        run: |
+          go install github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0
+          gocyclo -over 15 .
       - name: Run race-enabled tests and generate atomic coverprofile
-        run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
+        run: go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
       - name: Enforce 100.0% Go statement coverage across all packages
         run: |
           TOTAL=$(go tool cover -func=coverage.out | tail -n 1 | awk '{print $3}')
@@ -36,10 +48,10 @@ jobs:
             echo "ERROR: Expected 100.0% Go statement coverage, got ${TOTAL}"
             exit 1
           fi
-      - name: Convert to LCOV and enforce 100.00% line coverage
+      - name: Convert to LCOV and enforce 100.00% Lines, Branches, Regions, and Functions
         run: python3 scripts/cov2lcov.py coverage.out coverage.lcov --min-pct 100.0
       - name: Upload LCOV coverage artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-lcov
           path: |
@@ -56,18 +68,20 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.25.5"
+          go-version-file: go.mod
           cache: true
       - name: Run go vet
         run: go vet ./...
-      - name: Build binary
+      - name: Build zero-CGO binary
         shell: bash
+        env:
+          CGO_ENABLED: "0"
         run: |
           BIN="krnr-bin"
           if [[ "${RUNNER_OS}" == "Windows" ]]; then BIN="krnr-bin.exe"; fi
           go build -trimpath -o "${BIN}" .
       - name: Run test suite
-        run: go test ./...
+        run: go test -count=1 ./...

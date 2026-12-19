@@ -7,7 +7,8 @@
   <a href="https://voxdroid.github.io/krnr/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-F59E0B?style=for-the-badge&logo=githubpages&logoColor=white" alt="GitHub Pages Docs"></a>
   <a href="https://github.com/VoxDroid/krnr/releases"><img src="https://img.shields.io/badge/Version-v2.0.0-111827?style=for-the-badge&logo=go&logoColor=00ADD8" alt="Version v2.0.0"></a>
   <img src="https://img.shields.io/badge/Go-1.25.5-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go 1.25.5">
-  <img src="https://img.shields.io/badge/Coverage-100%25%20Go%20%2B%20LCOV-10B981?style=for-the-badge&logo=codecov&logoColor=white" alt="100% Go and LCOV Coverage">
+  <a href="https://goreportcard.com/report/github.com/VoxDroid/krnr"><img src="https://goreportcard.com/badge/github.com/VoxDroid/krnr?style=for-the-badge" alt="Go Report Card"></a>
+  <img src="https://img.shields.io/badge/Coverage-100%25%20L%2FB%2FR%2FF-10B981?style=for-the-badge&logo=go&logoColor=white" alt="100% Line, Branch, Region, and Function Coverage">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge" alt="MIT License"></a>
 </p>
 
@@ -15,11 +16,11 @@
 
 **krnr** is a local-first, zero-CGO Go CLI and interactive Bubble Tea TUI workbench for saving, tagging, versioning, parameterizing, and safely executing reusable shell command sets backed by SQLite WAL.
 
-Version **2.0.0** rebuilds both the core engine and the TUI from the ground up with strict finite-state UI architecture, enforced SQLite foreign keys, expanded destructive-command guardrails, mandatory confirmation modals, a headless Blender 3D project icon, interactive GitHub Pages documentation, and **100.00% Go statement and LCOV line coverage** across every package.
+Version **2.0.0** rebuilds both the core engine and the TUI from the ground up with strict finite-state UI architecture, enforced SQLite foreign keys, expanded destructive-command guardrails, mandatory confirmation modals, a flat 2D outlined vector icon, interactive GitHub Pages documentation, and **100.00% line, branch, region, and function coverage** across every package.
 
 ## Live Documentation
 
-Explore the interactive Command & Parameter Lab, searchable 18-command CLI reference, TUI tour, and architecture diagrams at **[voxdroid.github.io/krnr](https://voxdroid.github.io/krnr/)**.
+Explore the interactive Command & Parameter Lab, searchable 23-command CLI reference, TUI tour, and architecture diagrams at **[voxdroid.github.io/krnr](https://voxdroid.github.io/krnr/)**.
 
 ## Highlights in v2.0.0
 
@@ -27,7 +28,7 @@ Explore the interactive Command & Parameter Lab, searchable 18-command CLI refer
 - **Hardened SQLite Core (`internal/db`, `internal/registry`)**: Enables `PRAGMA foreign_keys = ON`, WAL checkpointing, atomic metadata+command updates with single-snapshot versioning, cascading deletes (fixing orphaned tag/version rows), and `0700` data directory permissions.
 - **Safety & Sanitization (`internal/security`, `internal/executor`, `internal/tui/sanitize`)**: Blocks destructive shell patterns (`rm -rf /`, `rm -fr /`, `rm -rf ~`, `chmod -R 777 /`, `curl|bash`, `wget|sh`, `mkfs`, raw device `dd`, fork bombs) unless explicitly overridden with `--force`, strips CSI/OSC/DCS escape sequences with bounded memory caps, and supports `env:VAR` parameter injection.
 - **Portable Export & Conflict-Safe Import (`internal/exporter`, `internal/importer`)**: Full authorship + tag export/import parity, SQLite header integrity validation before DB overwrite, and four conflict policies (`rename`, `skip`, `overwrite`, `merge --dedupe`).
-- **100.00% Go + LCOV Coverage & Modern CI/CD**: Race-tested across all 20 statement packages at 100.0% statement coverage and 100.00% LCOV line coverage, gated on every push and pull request.
+- **100.00% Go + LCOV Coverage & Modern CI/CD**: Race-tested across all 20 statement packages at 100.00% line, branch, region, and function coverage (plus Go Report Card A+ `gofmt -s`, `go vet`, and `gocyclo <= 15`), gated on every push and pull request.
 
 ## TUI & CLI In Action
 

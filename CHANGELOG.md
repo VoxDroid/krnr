@@ -2,7 +2,15 @@
 
 All notable changes to **krnr** are documented in this file.
 
-## [2.0.0] - 2026-12-19
+## [2.0.0]
+
+### Hardening & Quality Audit
+- **Responsive TUI Layout (`cmd/tui/ui`)**: Fixed right-edge footer overflow and truncation across all 10 screen modes and terminal widths (`60x20` to `160x45`) with dynamic width/height budgeting and viewport scrolling.
+- **Go Report Card A+ (100%)**: Refactored cyclomatic complexity so every function across production and test code is `gocyclo <= 15`, added missing doc comments, and enforced `gofmt -s` and `gocyclo` in CI.
+- **100.00% Line, Branch, Region & Function Coverage**: Upgraded `scripts/cov2lcov.py` to emit and enforce 100.00% across `LF/LH`, `BRF/BRH`, basic-block regions, and `FNF/FNH`.
+- **CLI, Persistence & Sanitizer Hardening**: Fixed `--system` flag precedence, SQLite 16-byte header validation before open, C1/C0 ANSI sanitization, non-blocking `Cancel()` stream shutdown, and POSIX-safe PATH quoting.
+- **2D Outlined Icon & Anti-AI-Slop Visuals**: Replaced the 3D Blender icon with a crisp 2D outlined vector icon, redesigned the 1280x640 social preview, regenerated all screenshots/GIFs, and upgraded GitHub Pages with real `CheckAllowed` validation, 23 commands, mobile nav, and ARIA tablist accessibility.
+ - 2026-12-19
 
 ### Added
 - **Rebuilt 10-Mode Finite-State Bubble Tea TUI (`cmd/tui/ui`)**: Two-pane Carbon Amber and High Contrast workbench with live fuzzy/`#tag` filtering, atomic create/edit modal, automatic `{{param}}` prompting, live streaming console with stdin piping, version history drawer, Actions palette, and universal confirmation modals.

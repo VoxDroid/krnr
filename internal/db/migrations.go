@@ -11,10 +11,10 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
-// ApplyMigrations applies the embedded schema SQL and ensures upgraded columns
-// and trimmed-name invariants hold on existing databases.
 var ensureColumnsFunc = ensureCommandSetColumns
 
+// ApplyMigrations applies the embedded schema SQL and ensures upgraded columns
+// and trimmed-name invariants hold on existing databases.
 func ApplyMigrations(conn *sql.DB) error {
 	if _, err := conn.Exec(schemaSQL); err != nil {
 		return fmt.Errorf("apply migrations: %w", err)

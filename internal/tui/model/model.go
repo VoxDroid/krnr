@@ -54,11 +54,13 @@ func (m *UIModel) RefreshList(ctx context.Context) error {
 	return nil
 }
 
-// ListCached returns the cached command set summaries.
+// ListCached returns a defensive copy of the cached command set summaries.
 func (m *UIModel) ListCached() []adapters.CommandSetSummary {
 	m.cacheMu.RLock()
 	defer m.cacheMu.RUnlock()
-	return m.cache
+	out := make([]adapters.CommandSetSummary, len(m.cache))
+	copy(out, m.cache)
+	return out
 }
 
 // FindByName searches the cache for a command set by name.
@@ -80,7 +82,6 @@ func (m *UIModel) GetCommandSet(ctx context.Context, name string) (adapters.Comm
 	return m.registry.GetCommandSet(ctx, name)
 }
 
-// Run starts execution and returns a handle for streaming events.
 // Run starts execution and returns a handle for streaming events.
 func (m *UIModel) Run(ctx context.Context, name string, _ []string) (adapters.RunHandle, error) {
 	// fetch commands for the set
@@ -174,7 +175,13 @@ func (m *UIModel) ImportDB(ctx context.Context, src string, overwrite bool) erro
 			_ = c.Close()
 		}
 	}
-	return m.impExp.ImportDB(ctx, src, overwrite)
+	if err := m.impExp.ImportDB(ctx, src, overwrite); err != nil {
+		if overwrite {
+			_ = m.ReopenDB(ctx)
+		}
+		return err
+	}
+	return nil
 }
 
 // ReopenDB re-initializes the registry adapter using a fresh DB connection.
@@ -279,5 +286,5 @@ func FakeRunHandle(lines []string, delay time.Duration) adapters.RunHandle {
 type fakeRunHandle struct{ ch <-chan adapters.RunEvent }
 
 func (f *fakeRunHandle) Events() <-chan adapters.RunEvent { return f.ch }
-func (f *fakeRunHandle) Cancel()                          {}
+func (f *fakeRunHandle) Cancel()                          { _ = f.ch }
 func (f *fakeRunHandle) WriteInput(p []byte) (int, error) { return len(p), nil }

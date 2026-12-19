@@ -63,7 +63,11 @@ var listCmd = &cobra.Command{
 				if len(s.Tags) > 0 {
 					tagSuffix = " [#" + strings.Join(s.Tags, " #") + "]"
 				}
-				_, _ = fmt.Fprintf(stdoutDst, "%s%s — %s\n", s.Name, tagSuffix, s.Description.String)
+				if s.Description.Valid && strings.TrimSpace(s.Description.String) != "" {
+					_, _ = fmt.Fprintf(stdoutDst, "%s%s — %s\n", s.Name, tagSuffix, s.Description.String)
+				} else {
+					_, _ = fmt.Fprintf(stdoutDst, "%s%s\n", s.Name, tagSuffix)
+				}
 				count++
 			}
 			if count == 0 {
@@ -91,8 +95,12 @@ var describeCmd = &cobra.Command{
 			if cs.Description.Valid {
 				_, _ = fmt.Fprintf(stdoutDst, "Description: %s\n", cs.Description.String)
 			}
-			if cs.AuthorName.Valid {
-				_, _ = fmt.Fprintf(stdoutDst, "Author: %s <%s>\n", cs.AuthorName.String, cs.AuthorEmail.String)
+			if cs.AuthorName.Valid && strings.TrimSpace(cs.AuthorName.String) != "" {
+				if cs.AuthorEmail.Valid && strings.TrimSpace(cs.AuthorEmail.String) != "" {
+					_, _ = fmt.Fprintf(stdoutDst, "Author: %s <%s>\n", cs.AuthorName.String, cs.AuthorEmail.String)
+				} else {
+					_, _ = fmt.Fprintf(stdoutDst, "Author: %s\n", cs.AuthorName.String)
+				}
 			}
 			if len(cs.Tags) > 0 {
 				_, _ = fmt.Fprintf(stdoutDst, "Tags: %s\n", strings.Join(cs.Tags, ", "))

@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	initDBFunc = db.InitDB
+	initDBFunc           = db.InitDB
 	stdinSrc   io.Reader = os.Stdin
 	stdoutDst  io.Writer = os.Stdout
 	stderrDst  io.Writer = os.Stderr
@@ -25,8 +25,8 @@ var (
 var rootCmd = &cobra.Command{
 	Use:          "krnr",
 	SilenceUsage: true,
-	Short: "krnr — local-first command set registry, runner, and TUI workbench",
-	Long:  "krnr saves, tags, versions, parameterizes, and executes reusable shell command sets backed by SQLite.",
+	Short:        "krnr — local-first command set registry, runner, and TUI workbench",
+	Long:         "krnr saves, tags, versions, parameterizes, and executes reusable shell command sets backed by SQLite.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		if who, _ := cmd.Flags().GetBool("whoami"); who {
 			_, _ = fmt.Fprintln(stdoutDst, "VoxDroid")

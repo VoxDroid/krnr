@@ -3,6 +3,7 @@
 package importer
 
 import (
+	"bytes"
 	"database/sql"
 	"fmt"
 	"io"
@@ -44,6 +45,8 @@ var (
 	sqlOpen    = sql.Open
 )
 
+var sqliteHeaderMagic = []byte("SQLite format 3\x00")
+
 // ImportDatabase replaces the active database with srcPath (when overwrite is true
 // or no DB exists yet). If a DB already exists and overwrite is false, it falls
 // back to ImportCommandSet using opts.
@@ -58,27 +61,51 @@ func ImportDatabase(srcPath string, overwrite bool, opts ImportOptions) error {
 		}
 		return ImportCommandSet(srcPath, opts)
 	}
+	if err := validateSourceDB(srcPath, dst); err != nil {
+		return err
+	}
+	return copySQLiteAtomic(srcPath, dst)
+}
 
+func validateSQLiteFile(srcPath string) (os.FileInfo, error) {
 	srcInfo, err := os.Stat(srcPath)
 	if err != nil || srcInfo.IsDir() || srcInfo.Size() < 100 {
-		return fmt.Errorf("invalid source database %s", srcPath)
+		return nil, fmt.Errorf("invalid source database %s", srcPath)
+	}
+	f, err := openFile(srcPath)
+	if err != nil {
+		return nil, fmt.Errorf("open source db: %w", err)
+	}
+	var hdr [16]byte
+	_, rerr := io.ReadFull(f, hdr[:])
+	_ = f.Close()
+	if rerr != nil || !bytes.Equal(hdr[:], sqliteHeaderMagic) {
+		return nil, fmt.Errorf("invalid source database %s: not a SQLite 3 file", srcPath)
+	}
+	return srcInfo, nil
+}
+
+func validateSourceDB(srcPath, dst string) error {
+	srcInfo, err := validateSQLiteFile(srcPath)
+	if err != nil {
+		return err
 	}
 	if dstInfo, err := os.Stat(dst); err == nil && os.SameFile(srcInfo, dstInfo) {
 		return fmt.Errorf("source and destination database are the same file")
 	}
-
-	// Validate source is a readable SQLite DB before clobbering dst.
 	srcConn, err := sqlOpen("sqlite", srcPath)
 	if err != nil {
 		return fmt.Errorf("open source db: %w", err)
 	}
+	defer func() { _ = srcConn.Close() }()
 	var count int
 	if err := srcConn.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='command_sets'").Scan(&count); err != nil || count == 0 {
-		_ = srcConn.Close()
 		return fmt.Errorf("invalid source database: missing command_sets table")
 	}
-	_ = srcConn.Close()
+	return nil
+}
 
+func copySQLiteAtomic(srcPath, dst string) error {
 	in, err := openFile(srcPath)
 	if err != nil {
 		return fmt.Errorf("open source db: %w", err)
@@ -100,9 +127,13 @@ func ImportDatabase(srcPath string, overwrite bool, opts ImportOptions) error {
 	}
 	_ = out.Sync()
 	_ = out.Close()
+	if err := os.Rename(tmpPath, dst); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
 	_ = os.Remove(dst + "-wal")
 	_ = os.Remove(dst + "-shm")
-	return os.Rename(tmpPath, dst)
+	return nil
 }
 
 // ImportCommandSet imports all command sets from srcPath into the active krnr DB.
@@ -117,6 +148,9 @@ func ImportCommandSet(srcPath string, opts ImportOptions) error {
 		return fmt.Errorf("unknown conflict policy %q (expected rename, skip, overwrite, or merge)", policy)
 	}
 
+	if _, err := validateSQLiteFile(srcPath); err != nil {
+		return err
+	}
 	srcConn, err := sqlOpen("sqlite", srcPath)
 	if err != nil {
 		return fmt.Errorf("open source db: %w", err)

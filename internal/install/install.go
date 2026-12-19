@@ -198,7 +198,8 @@ func appendUnixPathProfile(dir string) (string, error) {
 		return "", fmt.Errorf("cannot determine home directory")
 	}
 	rcPath := filepath.Join(home, ".profile")
-	line := fmt.Sprintf("export PATH=\"%s:$PATH\" # krnr", dir)
+	safeDir := strings.ReplaceAll(dir, "'", "'\\''")
+	line := fmt.Sprintf("export PATH='%s':\"$PATH\" # krnr", safeDir)
 	existing, _ := os.ReadFile(rcPath)
 	if strings.Contains(string(existing), line) {
 		return rcPath, nil
