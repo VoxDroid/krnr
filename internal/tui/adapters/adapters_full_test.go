@@ -161,6 +161,7 @@ func TestImportExportAndInstallerAdapters(t *testing.T) {
 	if err := ie.ImportSet(ctx, setFile, "skip", true); err != nil {
 		t.Fatalf("ImportSet: %v", err)
 	}
+	_ = conn.Close()
 	if err := ie.ImportDB(ctx, dbFile, true); err != nil {
 		t.Fatalf("ImportDB: %v", err)
 	}

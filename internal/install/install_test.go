@@ -71,8 +71,13 @@ func TestInstallStatusAndUninstallFlow(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin")
 
 	origHome := userHomeDir
-	t.Cleanup(func() { userHomeDir = origHome })
+	origOS := currentOS
+	t.Cleanup(func() {
+		userHomeDir = origHome
+		currentOS = origOS
+	})
 	userHomeDir = func() (string, error) { return tmp, nil }
+	currentOS = "linux"
 
 	// Create fake source binary
 	srcBin := filepath.Join(tmp, "krnr-src")

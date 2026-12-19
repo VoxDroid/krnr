@@ -169,6 +169,11 @@ func (m *UIModel) ImportDB(ctx context.Context, src string, overwrite bool) erro
 	if m.impExp == nil {
 		return fmt.Errorf("import/export adapter not configured")
 	}
+	if overwrite {
+		if c, ok := m.registry.(interface{ Close() error }); ok {
+			_ = c.Close()
+		}
+	}
 	return m.impExp.ImportDB(ctx, src, overwrite)
 }
 
