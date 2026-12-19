@@ -1,8 +1,19 @@
-// Package main provides the entry point for the krnr CLI application.
+// Package main is the entrypoint for the krnr CLI and TUI binary.
 package main
 
-import "github.com/VoxDroid/krnr/cmd"
+import (
+	"os"
+
+	"github.com/VoxDroid/krnr/cmd"
+)
+
+var (
+	execute = cmd.Execute
+	osExit  = os.Exit
+)
 
 func main() {
-	cmd.Execute()
+	if err := execute(); err != nil {
+		osExit(1)
+	}
 }

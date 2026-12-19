@@ -1,79 +1,37 @@
 package release
 
 import (
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
-	"time"
 )
 
-// TestReleaseScript runs the release script in a temporary environment and verifies
-// that artifacts and checksum files are generated. This is an _integration_ test
-// and is intentionally minimal — it invokes `scripts/release.sh` with a small set
-// of targets. The test is skipped on Windows because the CI Ubuntu runner is the
-// canonical environment for release packaging.
-func TestReleaseScript_RunCreatesDist(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("release script integration test skipped on Windows")
+func TestGenerateChecksums(t *testing.T) {
+	dir := t.TempDir()
+	f1 := filepath.Join(dir, "b.bin")
+	f2 := filepath.Join(dir, "a.bin")
+	if err := os.WriteFile(f1, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f2, []byte("world"), 0o600); err != nil {
+		t.Fatal(err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-
-	version := "v0.0.0-e2e"
-	script := filepath.Join("..", "..", "scripts", "release.sh")
-	if _, err := os.Stat(script); err != nil {
-		t.Fatalf("release script not found: %v", err)
-	}
-
-	cmd := exec.CommandContext(ctx, "bash", script, version, "linux/amd64")
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("release script failed: %v", err)
-	}
-
-	dist := filepath.Join("dist")
-	if _, err := os.Stat(dist); err != nil {
-		t.Fatalf("dist directory not created: %v", err)
-	}
-
-	// Expect at least one tar.gz or zip file
-	found := false
-	entries, err := os.ReadDir(dist)
+	out, err := GenerateChecksums([]string{f1, f2})
 	if err != nil {
-		t.Fatalf("read dist dir: %v", err)
+		t.Fatalf("GenerateChecksums failed: %v", err)
 	}
-	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".tar.gz") || strings.HasSuffix(e.Name(), ".zip") {
-			found = true
-			break
-		}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 2 || !strings.HasSuffix(lines[0], "  a.bin") || !strings.HasSuffix(lines[1], "  b.bin") {
+		t.Fatalf("unexpected checksums:\n%s", out)
 	}
-	if !found {
-		t.Fatalf("no release archives found in dist")
-	}
-}
 
-func TestReleaseScript_SHAFileContainsVersion(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("release script integration test skipped on Windows")
+	// Error paths: missing file and directory read error
+	if _, err := GenerateChecksums([]string{filepath.Join(dir, "missing.bin")}); err == nil {
+		t.Fatal("expected error for missing file")
 	}
-	version := "v0.0.0-e2e"
-	dist := filepath.Join("dist")
-	shaFile := filepath.Join(dist, "krnr-"+version+"-SHA256SUMS")
-	b, err := os.ReadFile(shaFile)
-	if err != nil {
-		t.Fatalf("failed to read sha file: %v", err)
+	if _, err := ChecksumFile(dir); err == nil {
+		t.Fatal("expected error when hashing a directory")
 	}
-	if !strings.Contains(string(b), version) {
-		t.Fatalf("sha file does not mention version: %s", string(b))
-	}
-	// cleanup artifacts to keep workspace clean
-	_ = os.RemoveAll(dist)
 }

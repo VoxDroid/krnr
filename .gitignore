@@ -1,34 +1,24 @@
-# Binaries
-/bin/
-*.exe
-*.dll
-*.so
-*.dylib
-
-# Build outputs
+# Binaries & build artifacts
+/krnr
+/krnr.exe
+/krnr-bin
 /dist/
+*.exe
+*.wixobj
+*.msi
 
-# Vendor
-/vendor/
+# Test & coverage outputs
+coverage.out
+coverage.lcov
+*.cov
 
-# IDE
-.vscode/
-.idea/
+# Local SQLite databases
+*.db
+*.db-wal
+*.db-shm
 
-# OS
+# OS / Editor scratch
 .DS_Store
 Thumbs.db
-
-# Database
-*.db
-*.sqlite
-
-# Go
-*.test
-
-# Python
-/pip/
-/.venv/
-__pycache__/
-
-krnr
+.idea/
+.vscode/

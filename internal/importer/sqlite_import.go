@@ -1,15 +1,14 @@
+// Package importer imports full krnr SQLite databases or individual command sets
+// with configurable conflict resolution (rename, skip, overwrite, merge).
 package importer
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
-	// _ import for sqlite driver registration
 	_ "modernc.org/sqlite"
 
 	"github.com/VoxDroid/krnr/internal/config"
@@ -17,325 +16,277 @@ import (
 	"github.com/VoxDroid/krnr/internal/registry"
 )
 
-// ImportOptions controls per-set conflict behavior during import.
+// ImportOptions controls conflict resolution and deduplication when importing.
 type ImportOptions struct {
-	OnConflict string // rename|skip|overwrite|merge
-	Dedupe     bool   // dedupe identical commands when merging
+	OnConflict string // "rename" (default), "skip", "overwrite", "merge"
+	Dedupe     bool   // deduplicate commands when merging
 }
 
-// ImportDatabase copies srcPath into the default database location when overwrite
-// is true. If overwrite is false and opts.OnConflict == "rename" (default),
-// the function returns an error. If overwrite is false and a per-set policy is
-// provided in opts, the function will merge the command sets from src into the
-// existing DB applying the per-set policy.
+type srcRow struct {
+	id          int64
+	name        string
+	desc        sql.NullString
+	authorName  sql.NullString
+	authorEmail sql.NullString
+	created     string
+	lastRun     sql.NullString
+	commands    []string
+	tags        []string
+}
+
+var (
+	dbPathFunc = config.DBPath
+	initDBFunc = dbpkg.InitDB
+	openFile   = os.Open
+	createFile = os.Create
+	mkdirAll   = os.MkdirAll
+	ioCopy     = io.Copy
+	sqlOpen    = sql.Open
+)
+
+// ImportDatabase replaces the active database with srcPath (when overwrite is true
+// or no DB exists yet). If a DB already exists and overwrite is false, it falls
+// back to ImportCommandSet using opts.
 func ImportDatabase(srcPath string, overwrite bool, opts ImportOptions) error {
-	dst, err := config.DBPath()
+	dst, err := dbPathFunc()
 	if err != nil {
 		return err
 	}
 	if _, err := os.Stat(dst); err == nil && !overwrite {
-		// If the caller explicitly set a per-set policy, allow merging/importing
-		// into the existing DB; otherwise, reject to avoid accidental overwrite.
-		if opts.OnConflict == "" || opts.OnConflict == "rename" {
-			return errors.New("destination database exists; use overwrite=true to replace or specify --on-conflict to merge")
+		if opts.OnConflict == "" {
+			return fmt.Errorf("destination database %s already exists (use --overwrite or --on-conflict)", dst)
 		}
-		// proceed to per-set import from src into dst
 		return ImportCommandSet(srcPath, opts)
 	}
-	// overwrite path: copy file
-	in, err := os.Open(srcPath)
+
+	srcInfo, err := os.Stat(srcPath)
+	if err != nil || srcInfo.IsDir() || srcInfo.Size() < 100 {
+		return fmt.Errorf("invalid source database %s", srcPath)
+	}
+	if dstInfo, err := os.Stat(dst); err == nil && os.SameFile(srcInfo, dstInfo) {
+		return fmt.Errorf("source and destination database are the same file")
+	}
+
+	// Validate source is a readable SQLite DB before clobbering dst.
+	srcConn, err := sqlOpen("sqlite", srcPath)
 	if err != nil {
-		return fmt.Errorf("open source: %w", err)
+		return fmt.Errorf("open source db: %w", err)
+	}
+	var count int
+	if err := srcConn.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='command_sets'").Scan(&count); err != nil || count == 0 {
+		_ = srcConn.Close()
+		return fmt.Errorf("invalid source database: missing command_sets table")
+	}
+	_ = srcConn.Close()
+
+	in, err := openFile(srcPath)
+	if err != nil {
+		return fmt.Errorf("open source db: %w", err)
 	}
 	defer func() { _ = in.Close() }()
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+
+	if err := mkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		return fmt.Errorf("create dst dir: %w", err)
 	}
-	out, err := os.Create(dst)
+	tmpPath := dst + ".import.tmp"
+	out, err := createFile(tmpPath)
 	if err != nil {
-		return fmt.Errorf("create dst: %w", err)
+		return fmt.Errorf("create dst db: %w", err)
 	}
-	defer func() { _ = out.Close() }()
-	if _, err := io.Copy(out, in); err != nil {
+	if _, err := ioCopy(out, in); err != nil {
+		_ = out.Close()
+		_ = os.Remove(tmpPath)
 		return fmt.Errorf("copy db: %w", err)
 	}
-	return nil
+	_ = out.Sync()
+	_ = out.Close()
+	_ = os.Remove(dst + "-wal")
+	_ = os.Remove(dst + "-shm")
+	return os.Rename(tmpPath, dst)
 }
 
-func ensureUniqueName(dst *sql.DB, orig string) (string, error) {
-	name := strings.TrimSpace(orig)
-	si := 1
-	for {
-		var cnt int
-		r := dst.QueryRow("SELECT count(*) FROM command_sets WHERE TRIM(name) = ?", name)
-		if err := r.Scan(&cnt); err != nil {
-			return "", err
-		}
-		if cnt == 0 {
-			return name, nil
-		}
-		name = fmt.Sprintf("%s-import-%d", name, si)
-		si++
-	}
-}
-
-// ImportCommandSet imports all command sets from srcPath into the active DB.
-// Options control how name conflicts are handled.
+// ImportCommandSet imports all command sets from srcPath into the active krnr DB.
 func ImportCommandSet(srcPath string, opts ImportOptions) error {
-	src, dst, rows, r, err := openImportResources(srcPath)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = src.Close() }()
-	defer func() { _ = dst.Close() }()
-	defer func() { _ = rows.Close() }()
-
-	handlers := createImportHandlers(dst, src, r, opts)
-
 	policy := opts.OnConflict
 	if policy == "" {
 		policy = "rename"
 	}
+	switch policy {
+	case "rename", "skip", "overwrite", "merge":
+	default:
+		return fmt.Errorf("unknown conflict policy %q (expected rename, skip, overwrite, or merge)", policy)
+	}
 
-	return processImportRows(rows, handlers, policy)
-}
-
-func openImportResources(srcPath string) (*sql.DB, *sql.DB, *sql.Rows, *registry.Repository, error) {
-	src, err := sql.Open("sqlite", srcPath)
+	srcConn, err := sqlOpen("sqlite", srcPath)
 	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("open src: %w", err)
+		return fmt.Errorf("open source db: %w", err)
 	}
+	defer func() { _ = srcConn.Close() }()
 
-	dstPath, err := config.DBPath()
+	items, err := readSourceSets(srcConn)
 	if err != nil {
-		_ = src.Close()
-		return nil, nil, nil, nil, err
+		return err
 	}
-	dst, err := sql.Open("sqlite", dstPath)
+
+	dstConn, err := initDBFunc()
 	if err != nil {
-		_ = src.Close()
-		return nil, nil, nil, nil, fmt.Errorf("open dst: %w", err)
+		return err
 	}
+	defer func() { _ = dstConn.Close() }()
 
-	// ensure destination DB has the latest migrations (triggers/indexes)
-	if err := dbpkg.ApplyMigrations(dst); err != nil {
-		_ = src.Close()
-		_ = dst.Close()
-		return nil, nil, nil, nil, fmt.Errorf("apply migrations to destination DB: %w", err)
-	}
-
-	rows, err := src.Query("SELECT id, name, description, created_at, last_run FROM command_sets")
-	if err != nil {
-		_ = src.Close()
-		_ = dst.Close()
-		return nil, nil, nil, nil, err
-	}
-
-	r := registry.NewRepository(dst)
-	return src, dst, rows, r, nil
-}
-
-func processImportRows(rows *sql.Rows, handlers map[string]func(int64, string, sql.NullString, string, sql.NullString) error, policy string) error {
-	for rows.Next() {
-		var id int64
-		var name string
-		var desc sql.NullString
-		var created string
-		var lastRun sql.NullString
-		if err := rows.Scan(&id, &name, &desc, &created, &lastRun); err != nil {
-			return err
-		}
-		h, ok := handlers[policy]
-		if !ok {
-			return fmt.Errorf("unknown on-conflict policy: %s", policy)
-		}
-		if err := h(id, name, desc, created, lastRun); err != nil {
+	repo := registry.NewRepository(dstConn)
+	for _, item := range items {
+		if err := applyImportItem(dstConn, repo, item, policy, opts.Dedupe); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func createImportHandlers(dst *sql.DB, src *sql.DB, r *registry.Repository, opts ImportOptions) map[string]func(int64, string, sql.NullString, string, sql.NullString) error {
-	return map[string]func(int64, string, sql.NullString, string, sql.NullString) error{
-		"rename": func(id int64, name string, desc sql.NullString, created string, lastRun sql.NullString) error {
-			return importWithRename(dst, src, id, name, desc, created, lastRun)
-		},
-		"skip": func(id int64, name string, desc sql.NullString, created string, lastRun sql.NullString) error {
-			return importWithSkip(dst, src, id, name, desc, created, lastRun)
-		},
-		"overwrite": func(id int64, name string, desc sql.NullString, created string, lastRun sql.NullString) error {
-			return importWithOverwrite(dst, src, id, name, desc, created, lastRun)
-		},
-		"merge": func(id int64, name string, desc sql.NullString, created string, lastRun sql.NullString) error {
-			return importWithMerge(r, dst, src, id, name, desc, created, lastRun, opts)
-		},
-	}
-}
-
-func insertCommandSet(dst *sql.DB, name string, desc sql.NullString, created string, lastRun sql.NullString) (int64, error) {
-	// Defensive: trim and validate name
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return 0, fmt.Errorf("invalid name: name cannot be empty")
-	}
-	trx, err := dst.Begin()
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = trx.Rollback() }()
-
-	res, err := trx.Exec(`INSERT INTO command_sets (name, description, created_at, last_run)
-		SELECT ?, ?, ?, ?
-		WHERE NOT EXISTS(SELECT 1 FROM command_sets WHERE TRIM(name) = ?)`, name, desc, created, lastRun, name)
-	if err != nil {
-		return 0, err
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return 0, err
-	}
-	if rows == 0 {
-		return 0, fmt.Errorf("name %q already in use", name)
-	}
-	newID, err := res.LastInsertId()
-	if err != nil {
-		return 0, err
-	}
-	if err := trx.Commit(); err != nil {
-		return 0, err
-	}
-	return newID, nil
-}
-
-func commandSetExists(dst *sql.DB, name string) (bool, error) {
-	var cnt int
-	r := dst.QueryRow("SELECT count(*) FROM command_sets WHERE TRIM(name) = ?", strings.TrimSpace(name))
-	if err := r.Scan(&cnt); err != nil {
-		return false, err
-	}
-	return cnt > 0, nil
-}
-
-func deleteCommandSetByName(dst *sql.DB, name string) error {
-	trx, err := dst.Begin()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = trx.Rollback() }()
-	var id int64
-	row := trx.QueryRow("SELECT id FROM command_sets WHERE TRIM(name) = ?", strings.TrimSpace(name))
-	if err := row.Scan(&id); err != nil {
-		if err == sql.ErrNoRows {
-			return nil
+func readSourceSets(src *sql.DB) ([]srcRow, error) {
+	// Support both legacy exports (without author_name/author_email) and v2 exports.
+	hasAuthor := false
+	if cols, err := src.Query("PRAGMA table_info(command_sets)"); err == nil {
+		for cols.Next() {
+			var cid, nn, pk int
+			var name, ctype string
+			var dflt any
+			_ = cols.Scan(&cid, &name, &ctype, &nn, &dflt, &pk)
+			if name == "author_name" {
+				hasAuthor = true
+			}
 		}
-		return err
+		_ = cols.Close()
 	}
-	if _, err := trx.Exec("DELETE FROM commands WHERE command_set_id = ?", id); err != nil {
-		return err
-	}
-	if _, err := trx.Exec("DELETE FROM command_sets WHERE id = ?", id); err != nil {
-		return err
-	}
-	return trx.Commit()
-}
 
-func getCommands(src *sql.DB, srcID int64) ([]string, error) {
-	rows, err := src.Query("SELECT command FROM commands WHERE command_set_id = ? ORDER BY position ASC", srcID)
+	query := "SELECT id, name, description, created_at, last_run FROM command_sets ORDER BY id ASC"
+	if hasAuthor {
+		query = "SELECT id, name, description, author_name, author_email, created_at, last_run FROM command_sets ORDER BY id ASC"
+	}
+	rows, err := src.Query(query)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("query source command_sets: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var out []string
+
+	var out []srcRow
 	for rows.Next() {
-		var c string
-		if err := rows.Scan(&c); err != nil {
-			return nil, err
+		var it srcRow
+		if hasAuthor {
+			_ = rows.Scan(&it.id, &it.name, &it.desc, &it.authorName, &it.authorEmail, &it.created, &it.lastRun)
+		} else {
+			_ = rows.Scan(&it.id, &it.name, &it.desc, &it.created, &it.lastRun)
 		}
-		out = append(out, c)
+		out = append(out, it)
+	}
+
+	for i := range out {
+		crows, err := src.Query("SELECT command FROM commands WHERE command_set_id = ? ORDER BY position ASC", out[i].id)
+		if err != nil {
+			return nil, fmt.Errorf("query source commands: %w", err)
+		}
+		for crows.Next() {
+			var cmd string
+			_ = crows.Scan(&cmd)
+			out[i].commands = append(out[i].commands, cmd)
+		}
+		_ = crows.Close()
+
+		if trows, err := src.Query(
+			"SELECT t.name FROM tags t JOIN command_set_tags cst ON t.id = cst.tag_id WHERE cst.command_set_id = ? ORDER BY t.name ASC",
+			out[i].id,
+		); err == nil {
+			for trows.Next() {
+				var tag string
+				_ = trows.Scan(&tag)
+				out[i].tags = append(out[i].tags, tag)
+			}
+			_ = trows.Close()
+		}
 	}
 	return out, nil
 }
 
-// helper imports
-func importWithRename(dst *sql.DB, src *sql.DB, srcID int64, name string, desc sql.NullString, created string, lastRun sql.NullString) error {
-	uName, err := ensureUniqueName(dst, name)
-	if err != nil {
-		return err
-	}
-	newID, err := insertCommandSet(dst, uName, desc, created, lastRun)
-	if err != nil {
-		return err
-	}
-	return copyCommands(src, srcID, dst, newID)
-}
-
-func importWithSkip(dst *sql.DB, src *sql.DB, srcID int64, name string, desc sql.NullString, created string, lastRun sql.NullString) error {
-	exists, err := commandSetExists(dst, name)
-	if err != nil {
-		return err
-	}
-	if exists {
-		return nil
-	}
-	newID, err := insertCommandSet(dst, name, desc, created, lastRun)
-	if err != nil {
-		return err
-	}
-	return copyCommands(src, srcID, dst, newID)
-}
-
-func importWithOverwrite(dst *sql.DB, src *sql.DB, srcID int64, name string, desc sql.NullString, created string, lastRun sql.NullString) error {
-	if err := deleteCommandSetByName(dst, name); err != nil {
-		return err
-	}
-	newID, err := insertCommandSet(dst, name, desc, created, lastRun)
-	if err != nil {
-		return err
-	}
-	return copyCommands(src, srcID, dst, newID)
-}
-
-func importWithMerge(r *registry.Repository, dst *sql.DB, src *sql.DB, srcID int64, name string, desc sql.NullString, created string, lastRun sql.NullString, opts ImportOptions) error {
-	// if set doesn't exist: insert directly
-	existing, err := r.GetCommandSetByName(name)
-	if err != nil {
-		return err
-	}
+func applyImportItem(dst *sql.DB, repo *registry.Repository, it srcRow, policy string, dedupe bool) error {
+	existing, _ := repo.GetCommandSetByName(it.name)
 	if existing == nil {
-		newID, err := insertCommandSet(dst, name, desc, created, lastRun)
-		if err != nil {
+		return insertSet(dst, repo, it.name, it)
+	}
+
+	switch policy {
+	case "skip":
+		return nil
+	case "overwrite":
+		if err := repo.DeleteCommandSet(it.name); err != nil {
 			return err
 		}
-		return copyCommands(src, srcID, dst, newID)
+		return insertSet(dst, repo, it.name, it)
+	case "merge":
+		merged := mergeCommands(existing.Commands, it.commands, dedupe)
+		if err := repo.ReplaceCommands(existing.ID, merged); err != nil {
+			return err
+		}
+		for _, tag := range it.tags {
+			_ = repo.AddTagToCommandSet(existing.ID, tag)
+		}
+		return nil
+	default: // rename
+		newName := ensureUniqueName(dst, it.name)
+		return insertSet(dst, repo, newName, it)
 	}
+}
 
-	inc, err := getCommands(src, srcID)
+func ensureUniqueName(dst *sql.DB, orig string) string {
+	for i := 1; ; i++ {
+		cand := fmt.Sprintf("%s-import-%d", orig, i)
+		var c int
+		_ = dst.QueryRow("SELECT count(*) FROM command_sets WHERE trim(name) = trim(?)", cand).Scan(&c)
+		if c == 0 {
+			return cand
+		}
+	}
+}
+
+func insertSet(dst *sql.DB, repo *registry.Repository, name string, it srcRow) error {
+	var desc, aname, aemail *string
+	if it.desc.Valid {
+		v := it.desc.String
+		desc = &v
+	}
+	if it.authorName.Valid {
+		v := it.authorName.String
+		aname = &v
+	}
+	if it.authorEmail.Valid {
+		v := it.authorEmail.String
+		aemail = &v
+	}
+	id, err := repo.CreateCommandSet(name, desc, aname, aemail, it.commands)
 	if err != nil {
 		return err
 	}
-	merged := mergeCommands(existing.Commands, inc, opts.Dedupe)
-	return r.ReplaceCommands(existing.ID, merged)
+	if it.lastRun.Valid {
+		_, _ = dst.Exec("UPDATE command_sets SET last_run = ? WHERE id = ?", it.lastRun.String, id)
+	}
+	for _, tag := range it.tags {
+		_ = repo.AddTagToCommandSet(id, tag)
+	}
+	return nil
 }
 
 func mergeCommands(existing []registry.Command, incoming []string, dedupe bool) []string {
 	out := make([]string, 0, len(existing)+len(incoming))
+	seen := make(map[string]bool, len(existing))
 	for _, c := range existing {
 		out = append(out, c.Command)
+		seen[c.Command] = true
 	}
-	if dedupe {
-		seen := map[string]bool{}
-		for _, c := range out {
-			seen[c] = true
+	for _, c := range incoming {
+		if dedupe && seen[c] {
+			continue
 		}
-		for _, c := range incoming {
-			if !seen[c] {
-				out = append(out, c)
-				seen[c] = true
-			}
-		}
-	} else {
-		out = append(out, incoming...)
+		out = append(out, c)
+		seen[c] = true
 	}
 	return out
 }

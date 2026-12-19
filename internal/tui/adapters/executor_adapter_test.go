@@ -124,3 +124,22 @@ func TestExecutorAdapter_StreamsPromptWithoutNewline(t *testing.T) {
 		t.Fatalf("expected prompt to be streamed without newline")
 	}
 }
+
+func TestSendEventAndRunCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	ch := make(chan RunEvent)
+	go func() { cancel() }()
+	if sendEvent(ctx, ch, RunEvent{Line: "x"}) {
+		t.Fatal("expected sendEvent to return false when canceled while waiting")
+	}
+	if sendEvent(ctx, ch, RunEvent{Line: "y"}) {
+		t.Fatal("expected sendEvent to return false on already canceled ctx")
+	}
+	a := NewExecutorAdapter(&fakeRunner{})
+	h, err := a.Run(ctx, "set", []string{"echo 1"})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	for range h.Events() {
+	}
+}

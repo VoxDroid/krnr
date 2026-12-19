@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>krnr v2.0.0 — Local-First Command Set Registry, Runner & Bubble Tea TUI</title>
+  <meta name="description" content="krnr v2.0.0 is a zero-CGO Go CLI and Bubble Tea TUI workbench for saving, tagging, versioning, parameterizing, and safely executing reusable shell command sets backed by SQLite.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="krnr v2.0.0 — Command Set Registry & Bubble Tea TUI">
+  <meta property="og:description" content="Save, tag, version, parameterize, and safely run shell command sets with a local-first SQLite registry and 100% LCOV-verified Go codebase.">
+  <meta property="og:url" content="https://voxdroid.github.io/krnr/">
+  <meta property="og:image" content="https://voxdroid.github.io/krnr/assets/social_preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="krnr v2.0.0 — Command Set Registry & Bubble Tea TUI">
+  <meta name="twitter:description" content="Local-first SQLite command set registry, safe shell runner, and Carbon Amber Bubble Tea TUI workbench.">
+  <meta name="twitter:image" content="https://voxdroid.github.io/krnr/assets/social_preview.png">
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img src="assets/logo.png" alt="krnr 3D logo">
+        <span>krnr</span>
+        <span class="brand-ver">v2.0.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#lab">Command Lab</a>
+        <a href="#tui">TUI Workbench</a>
+        <a href="#cli">CLI Reference</a>
+        <a href="#setup">Setup</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#development">Development</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggle" class="btn btn-sm" type="button" aria-label="Toggle color theme">Light Mode</button>
+        <a class="btn btn-primary btn-sm" href="https://github.com/VoxDroid/krnr" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow">Go 1.25.5 &bull; SQLite WAL &bull; Bubble Tea &bull; 100% LCOV</span>
+            <h1>Your local-first <span>command set</span> registry &amp; TUI workbench.</h1>
+            <p class="hero-lead">
+              krnr v2.0.0 saves multi-step shell workflows in a portable, versioned SQLite database, guards against destructive commands, prompts for <code>{{param}}</code> tokens, and streams live execution inside a finite-state Bubble Tea terminal UI.
+            </p>
+            <div class="install-bar">
+              <code id="heroInstallCmd">go install github.com/VoxDroid/krnr@latest</code>
+              <button class="btn btn-sm" type="button" data-copy="heroInstallCmd">Copy</button>
+            </div>
+            <div class="hero-cta">
+              <a class="btn btn-primary" href="#setup">Get Started</a>
+              <a class="btn" href="#cli">Explore 18 CLI Commands</a>
+              <a class="btn" href="https://github.com/VoxDroid/krnr/releases" target="_blank" rel="noopener">Releases</a>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <div class="hero-icon-wrap">
+              <img src="assets/logo.png" alt="krnr v2.0.0 3D machined icon rendered in Blender">
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-strip">
+          <div class="stat-card">
+            <div class="stat-val">100.00%</div>
+            <div class="stat-lbl">Go Statement &amp; LCOV Coverage</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">18 Commands</div>
+            <div class="stat-lbl">Consistent Cobra CLI Surface</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">10 Modes</div>
+            <div class="stat-lbl">Finite-State Bubble Tea TUI</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">Zero CGO</div>
+            <div class="stat-lbl">Pure-Go modernc.org/sqlite</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="lab" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Interactive Command &amp; Parameter Lab</h2>
+          <p>Select a workflow preset, substitute <code>{{param}}</code> tokens (including <code>env:VAR</code> lookups), and toggle safety flags to preview the exact <code>krnr run</code> invocation and dry-run transcript.</p>
+        </div>
+        <div class="lab-grid">
+          <div class="card">
+            <div class="form-group">
+              <label for="labPreset">Command Set Preset</label>
+              <select id="labPreset">
+                <option value="deploy">deploy-prod (ops, release)</option>
+                <option value="snapshot">db-snapshot (ops, sqlite)</option>
+                <option value="verify">ci-verify (go, ci)</option>
+                <option value="release">release-cut (release)</option>
+              </select>
+            </div>
+            <div id="labParamsContainer"></div>
+            <div class="form-group">
+              <label for="labShell">Shell Override (--shell)</label>
+              <select id="labShell">
+                <option value="">Platform default (bash / cmd)</option>
+                <option value="bash">bash</option>
+                <option value="zsh">zsh</option>
+                <option value="pwsh">pwsh</option>
+                <option value="sh">sh</option>
+              </select>
+            </div>
+            <div class="checkbox-row">
+              <label><input type="checkbox" id="flagDryRun" checked> --dry-run</label>
+              <label><input type="checkbox" id="flagConfirm"> --confirm</label>
+              <label><input type="checkbox" id="flagVerbose"> --verbose</label>
+              <label><input type="checkbox" id="flagStderr"> --show-stderr</label>
+            </div>
+          </div>
+          <div class="card">
+            <div class="code-head">
+              <span>GENERATED CLI INVOCATION</span>
+              <button class="btn btn-sm" type="button" data-copy="labCmdOut">Copy</button>
+            </div>
+            <pre id="labCmdOut" class="code-block"></pre>
+            <div class="code-head" style="margin-top: 1.15rem;">
+              <span>SIMULATED EXECUTION PREVIEW</span>
+              <span id="labStatusBadge" style="color: var(--ok);">SAFE</span>
+            </div>
+            <pre id="labSimOut" class="code-block"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tui" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Rebuilt v2.0.0 Bubble Tea TUI Workbench</h2>
+          <p>Redesigned from the ground up as a deterministic 10-mode finite-state machine with Carbon Amber and High Contrast themes, mandatory confirmation modals on destructive actions, live stdin piping, and inline <code>{{param}}</code> prompts.</p>
+        </div>
+
+        <div class="tab-bar" role="tablist" aria-label="TUI views">
+          <button class="tab-btn active" type="button" data-shot="workbench">Split Workbench</button>
+          <button class="tab-btn" type="button" data-shot="editor">Atomic Editor</button>
+          <button class="tab-btn" type="button" data-shot="runner">Live Runner</button>
+          <button class="tab-btn" type="button" data-shot="versions">Version History</button>
+          <button class="tab-btn" type="button" data-shot="tuigif">Animated TUI GIF</button>
+          <button class="tab-btn" type="button" data-shot="cligif">Animated CLI GIF</button>
+        </div>
+
+        <div class="shot-frame">
+          <img id="tuiShotImg" src="assets/screenshots/tui-workbench.png" alt="krnr v2.0.0 TUI Workbench">
+          <div id="tuiShotCaption" class="shot-caption">
+            Two-pane Carbon Amber workbench: searchable command sets with #tag badges on the left, full metadata and numbered pipeline inspector on the right.
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 1.5rem;">
+          <h3>TUI Keyboard Shortcuts</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Key</th><th>Action</th><th>Safety / Mode</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="cmd-pill">j / k / Up / Down</td><td>Navigate command sets, versions, or palette items</td><td>Browse / Versions / Menu</td></tr>
+                <tr><td class="cmd-pill">Enter / r</td><td>Execute selected command set (opens parameter prompt if <code>{{param}}</code> detected)</td><td>ModeParams &rarr; ModeRun</td></tr>
+                <tr><td class="cmd-pill">/</td><td>Live fuzzy and <code>#tag</code> filter bar</td><td>ModeFilter</td></tr>
+                <tr><td class="cmd-pill">n / e</td><td>Create new or edit selected command set atomically (<code>Ctrl+S</code> saves)</td><td>ModeEditor</td></tr>
+                <tr><td class="cmd-pill">d</td><td>Delete selected command set or version</td><td>ModeConfirm [y/N] required</td></tr>
+                <tr><td class="cmd-pill">v</td><td>Open version history drawer with rollback (<code>r</code>) and delete (<code>d</code>)</td><td>ModeVersions &rarr; ModeConfirm</td></tr>
+                <tr><td class="cmd-pill">m</td><td>Open Actions Palette (Export/Import Set &amp; DB, Status, Install, Uninstall, Reload)</td><td>ModeMenu</td></tr>
+                <tr><td class="cmd-pill">t</td><td>Toggle between Carbon Amber and High Contrast accessible themes</td><td>Instant</td></tr>
+                <tr><td class="cmd-pill">? / q</td><td>Open keyboard shortcut overlay / Quit workbench</td><td>ModeHelp / Exit</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="cli" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Complete CLI Reference</h2>
+          <p>Search all 18 Cobra commands, flags, and examples. Every command shares the same SQLite WAL registry and security guardrails as the TUI.</p>
+        </div>
+        <div class="cli-controls">
+          <input id="cliSearch" class="input" type="search" placeholder="Filter commands, flags, or categories (e.g. rollback, tag, --dry-run)...">
+          <select id="cliCategory" style="max-width: 220px;">
+            <option value="all">All Categories</option>
+            <option value="authoring">Authoring</option>
+            <option value="execution">Execution &amp; TUI</option>
+            <option value="versioning">Versioning &amp; Tags</option>
+            <option value="data">Export &amp; Import</option>
+            <option value="system">Install &amp; System</option>
+          </select>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Command</th><th>Category</th><th>Description</th><th>Example</th></tr>
+              </thead>
+              <tbody id="cliTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="setup" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Setup, Installation &amp; Configuration</h2>
+          <p>Install a single zero-CGO binary on Linux, macOS, or Windows, configure optional author attribution, and control where your SQLite registry lives.</p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>1. Install via Go or Prebuilt Binary</h3>
+            <p>Requires Go 1.25+ for source installs, or download a signed archive from GitHub Releases.</p>
+            <pre class="code-block">go install github.com/VoxDroid/krnr@latest
+krnr version
+
+# Optional: install into user bin and update PATH
+krnr install --user --add-to-path
+krnr status</pre>
+          </div>
+          <div class="card">
+            <h3>2. Configure Author &amp; Custom Data Directory</h3>
+            <p>By default, krnr stores <code>krnr.db</code> and <code>whoami.json</code> under your OS user data directory with <code>0700</code> permissions.</p>
+            <pre class="code-block"># Store default author metadata for version snapshots
+krnr whoami set -n "Your Name" -e "you@example.com"
+
+# Override database location (useful for CI or synced vaults)
+export KRNR_HOME="$HOME/.config/krnr-work"
+krnr list</pre>
+          </div>
+          <div class="card">
+            <h3>3. Portable Export &amp; Conflict-Safe Import</h3>
+            <p>Share individual command sets as standalone SQLite files or back up your entire registry with WAL checkpointing.</p>
+            <pre class="code-block"># Export one set or full database
+krnr export set deploy-prod --dst deploy-prod.db
+krnr export db --dst krnr-backup.db
+
+# Import with conflict policy: rename | skip | overwrite | merge
+krnr import set deploy-prod.db --on-conflict merge --dedupe
+krnr import db krnr-backup.db --overwrite</pre>
+          </div>
+          <div class="card">
+            <h3>4. Security Guardrails &amp; Sanitization</h3>
+            <p>Built-in static checks block high-risk shell patterns before execution unless explicitly overridden with <code>--force</code>.</p>
+            <pre class="code-block"># Blocked patterns include:
+# - rm -rf /  |  rm -fr /  |  rm -rf ~
+# - mkfs.*, dd if=... of=/dev/..., fork bombs
+# - chmod -R 777 /, curl|bash, wget|sh
+# - Non-UTF8 / NUL-byte payloads &amp; ANSI/OSC escape injection</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Technical Architecture</h2>
+          <p>Clean four-layer hexagonal architecture decoupling Cobra CLI and Bubble Tea presentation from SQLite persistence, execution, and OS integration.</p>
+        </div>
+        <div class="arch-diagram">
+          <svg viewBox="0 0 1040 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="krnr v2.0.0 technical architecture diagram">
+            <rect x="0" y="0" width="1040" height="420" rx="10" fill="#0d1117"/>
+            <!-- Layer 1 -->
+            <rect x="24" y="24" width="992" height="74" rx="10" fill="#161c28" stroke="#f59e0b" stroke-width="2"/>
+            <text x="44" y="52" fill="#fbbf24" font-family="monospace" font-size="14" font-weight="700">LAYER 1 — PRESENTATION &amp; ENTRYPOINTS</text>
+            <text x="44" y="78" fill="#e6edf3" font-family="monospace" font-size="13">main.go  |  cmd/ (18 Cobra CLI Commands)  |  cmd/tui/ui/ (10-Mode Finite-State Bubble Tea + Lip Gloss Workbench)</text>
+
+            <!-- Arrow 1 -->
+            <line x1="520" y1="98" x2="520" y2="124" stroke="#f59e0b" stroke-width="2"/>
+            <polygon points="514,120 526,120 520,130" fill="#f59e0b"/>
+
+            <!-- Layer 2 -->
+            <rect x="24" y="130" width="992" height="74" rx="10" fill="#161c28" stroke="#3b4556" stroke-width="2"/>
+            <text x="44" y="158" fill="#fbbf24" font-family="monospace" font-size="14" font-weight="700">LAYER 2 — FRAMEWORK-AGNOSTIC APPLICATION MODEL &amp; ADAPTERS</text>
+            <text x="44" y="184" fill="#e6edf3" font-family="monospace" font-size="13">internal/tui/model (UIModel + Mutex Serialization)  |  internal/tui/adapters (Registry, Streaming Executor, IE, Installer)</text>
+
+            <!-- Arrow 2 -->
+            <line x1="520" y1="204" x2="520" y2="230" stroke="#f59e0b" stroke-width="2"/>
+            <polygon points="514,226 526,226 520,236" fill="#f59e0b"/>
+
+            <!-- Layer 3 -->
+            <rect x="24" y="236" width="992" height="74" rx="10" fill="#161c28" stroke="#3b4556" stroke-width="2"/>
+            <text x="44" y="264" fill="#fbbf24" font-family="monospace" font-size="14" font-weight="700">LAYER 3 — CORE DOMAIN SERVICES (100.0% STATEMENT COVERAGE)</text>
+            <text x="44" y="290" fill="#e6edf3" font-family="monospace" font-size="13">registry (CRUD+Versions+Tags)  |  executor + security  |  exporter + importer  |  install  |  recorder  |  sanitize  |  user</text>
+
+            <!-- Arrow 3 -->
+            <line x1="520" y1="310" x2="520" y2="336" stroke="#f59e0b" stroke-width="2"/>
+            <polygon points="514,332 526,332 520,342" fill="#f59e0b"/>
+
+            <!-- Layer 4 -->
+            <rect x="24" y="342" width="992" height="56" rx="10" fill="#121721" stroke="#10b981" stroke-width="2"/>
+            <text x="44" y="375" fill="#10b981" font-family="monospace" font-size="13" font-weight="700">LAYER 4 — STORAGE &amp; OS: modernc.org/sqlite (WAL + PRAGMA foreign_keys=ON)  |  0700 Data Dir  |  Cross-Platform Shells</text>
+          </svg>
+        </div>
+
+        <div class="grid-3" style="margin-top: 1.5rem;">
+          <div class="card">
+            <h3>Strict SQLite Integrity</h3>
+            <p>Enables <code>PRAGMA foreign_keys = ON</code>, WAL mode, atomic transactional updates, and SQLite header verification before full-DB overwrite imports.</p>
+          </div>
+          <div class="card">
+            <h3>Streaming ANSI Sanitizer</h3>
+            <p>Buffers incomplete CSI, OSC (BEL and ST-terminated), and DCS escape sequences across read boundaries with bounded memory caps.</p>
+          </div>
+          <div class="card">
+            <h3>Atomic Config &amp; Rollback</h3>
+            <p>Author profiles write via temp-file + <code>0600</code> + atomic rename. Command set edits record single atomic version snapshots with one-step rollback.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="development" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Development, Testing &amp; Release Pipeline</h2>
+          <p>Every pull request is gated by cross-platform Go 1.25.5 test matrices, race detection, <code>go vet</code>, and a strict 100.00% Go statement + LCOV coverage check.</p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Local Verification Suite</h3>
+            <pre class="code-block">git clone https://github.com/VoxDroid/krnr.git
+cd krnr
+
+# Run race-enabled tests + atomic coverprofile
+go test -race -covermode=atomic -coverprofile=coverage.out ./...
+
+# Enforce 100.00% LCOV line coverage
+python3 scripts/cov2lcov.py coverage.out coverage.lcov --min-pct 100.0
+
+# Static analysis &amp; build
+go vet ./...
+go build -o krnr .</pre>
+          </div>
+          <div class="card">
+            <h3>Reproducible Assets &amp; Signed Releases</h3>
+            <p>The 3D project icon is generated reproducibly via headless Blender Cycles, and releases publish SHA-256 checksums for Linux, macOS, and Windows.</p>
+            <pre class="code-block"># Re-render the 1024x1024 3D icon in Blender headless
+blender --background --python scripts/render_icon_blender.py -- assets/logo/logo.png
+
+# GPG-signed commit &amp; tag workflow
+git commit -S -m "feat: ..."
+git tag -s v2.0.0 -m "Release v2.0.0"</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>krnr v2.0.0 &mdash; MIT License &mdash; Built by <a href="https://github.com/VoxDroid" target="_blank" rel="noopener">VoxDroid</a></div>
+      <div style="display: flex; gap: 1.2rem;">
+        <a href="https://github.com/VoxDroid/krnr" target="_blank" rel="noopener">Repository</a>
+        <a href="https://github.com/VoxDroid/krnr/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
+        <a href="https://github.com/VoxDroid/krnr/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+        <a href="https://github.com/VoxDroid/krnr/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

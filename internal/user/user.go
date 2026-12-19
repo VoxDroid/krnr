@@ -1,4 +1,4 @@
-// Package user provides user-related utilities.
+// Package user manages persisted author identity metadata for krnr.
 package user
 
 import (
@@ -15,28 +15,43 @@ type Profile struct {
 	Email string `json:"email,omitempty"`
 }
 
+var (
+	ensureDataDir = config.EnsureDataDir
+	marshalIndent = json.MarshalIndent
+	writeFile     = os.WriteFile
+	renameFile    = os.Rename
+	readFile      = os.ReadFile
+	removeFile    = os.Remove
+)
+
 func profilePath() (string, error) {
-	d, err := config.EnsureDataDir()
+	d, err := ensureDataDir()
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(d, "whoami.json"), nil
 }
 
-// SetProfile saves the author profile to disk.
+// SetProfile atomically saves the author profile to disk with 0600 permissions.
 func SetProfile(p Profile) error {
 	pfile, err := profilePath()
 	if err != nil {
 		return err
 	}
-	f, err := os.Create(pfile)
+	data, err := marshalIndent(p, "", "  ")
 	if err != nil {
 		return err
 	}
-	defer func() { _ = f.Close() }()
-	enc := json.NewEncoder(f)
-	enc.SetIndent("", "  ")
-	return enc.Encode(p)
+	data = append(data, '\n')
+	tmp := pfile + ".tmp"
+	if err := writeFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	if err := renameFile(tmp, pfile); err != nil {
+		_ = removeFile(tmp)
+		return err
+	}
+	return nil
 }
 
 // GetProfile reads the author profile. Returns (Profile, true, nil) if found.
@@ -45,7 +60,7 @@ func GetProfile() (Profile, bool, error) {
 	if err != nil {
 		return Profile{}, false, err
 	}
-	b, err := os.ReadFile(pfile)
+	b, err := readFile(pfile)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return Profile{}, false, nil
@@ -65,7 +80,7 @@ func ClearProfile() error {
 	if err != nil {
 		return err
 	}
-	if err := os.Remove(pfile); err != nil {
+	if err := removeFile(pfile); err != nil {
 		if os.IsNotExist(err) {
 			return nil
 		}

@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"os"
 	"testing"
 	"time"
 
@@ -15,8 +14,8 @@ import (
 func TestRunIntegrationDryRun(t *testing.T) {
 	// Set HOME to tempdir so DB is isolated
 	tmp := t.TempDir()
-	_ = os.Setenv("HOME", tmp)
-	_ = os.Setenv("USERPROFILE", tmp)
+	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
 
 	dbConn, err := db.InitDB()
 	if err != nil {

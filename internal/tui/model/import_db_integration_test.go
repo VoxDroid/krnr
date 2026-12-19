@@ -2,7 +2,6 @@ package model
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -35,8 +34,7 @@ func TestImportDatabaseReopen(t *testing.T) {
 	tmp := t.TempDir()
 	dst := filepath.Join(tmp, "krnr.db")
 	src := filepath.Join(tmp, "src.db")
-	_ = os.Setenv(config.EnvKRNRDB, dst)
-	defer func() { _ = os.Unsetenv(config.EnvKRNRDB) }()
+	t.Setenv(config.EnvKRNRDB, dst)
 
 	// create a source DB with one command set
 	srcDB, err := sql.Open("sqlite", src)

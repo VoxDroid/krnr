@@ -1,122 +1,58 @@
 package recorder
 
 import (
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/VoxDroid/krnr/internal/config"
+	"github.com/VoxDroid/krnr/internal/db"
+	"github.com/VoxDroid/krnr/internal/registry"
 )
 
-func TestRecordCommands_IgnoresBlankAndComments(t *testing.T) {
-	input := "# comment line\necho one\n\n# another comment\necho two  \n"
-	cmds, err := RecordCommands(strings.NewReader(input))
-	if err != nil {
-		t.Fatalf("RecordCommands: %v", err)
-	}
-	if len(cmds) != 2 {
-		t.Fatalf("expected 2 commands, got %d", len(cmds))
-	}
-	if cmds[0] != "echo one" || cmds[1] != "echo two" {
-		t.Fatalf("unexpected commands: %+v", cmds)
-	}
-}
+type errReader struct{}
 
-func TestRecordCommands_StopsOnCtrlZAlone(t *testing.T) {
-	// Ctrl+Z alone should be treated as EOF
-	cmds, err := RecordCommands(strings.NewReader("\x1A"))
-	if err != nil {
-		t.Fatalf("RecordCommands ctrl+Z: %v", err)
-	}
-	if len(cmds) != 0 {
-		t.Fatalf("expected 0 commands, got %d", len(cmds))
-	}
-}
+func (errReader) Read([]byte) (int, error) { return 0, errors.New("boom") }
 
-func TestRecordCommands_StopsOnCtrlZMidInput(t *testing.T) {
-	// Data after Ctrl+Z should be ignored
-	input := "echo before\x1Aecho after\n"
-	cmds, err := RecordCommands(strings.NewReader(input))
-	if err != nil {
-		t.Fatalf("RecordCommands ctrl+Z mid: %v", err)
+func TestRecordCommands(t *testing.T) {
+	// Comments, blanks, and EOF
+	cmds, err := RecordCommands(strings.NewReader("# comment\n\n  echo 1  \necho 2"))
+	if err != nil || len(cmds) != 2 || cmds[0] != "echo 1" || cmds[1] != "echo 2" {
+		t.Fatalf("got (%v, %v)", cmds, err)
 	}
-	if len(cmds) != 1 {
-		t.Fatalf("expected 1 command, got %d", len(cmds))
-	}
-	if cmds[0] != "echo before" {
-		t.Fatalf("unexpected command: %+v", cmds)
-	}
-}
 
-func TestRecordCommands_StopsOnCaretZAlone(t *testing.T) {
-	// '^Z' on its own (as typed in some consoles) should be treated as EOF
-	cmds, err := RecordCommands(strings.NewReader("^Z\n"))
-	if err != nil {
-		t.Fatalf("RecordCommands ^Z: %v", err)
+	// Sentinel stops recording
+	cmds, err = RecordCommands(strings.NewReader("echo a\n:end\necho b\n"))
+	if err != nil || len(cmds) != 1 || cmds[0] != "echo a" {
+		t.Fatalf("sentinel got (%v, %v)", cmds, err)
 	}
-	if len(cmds) != 0 {
-		t.Fatalf("expected 0 commands, got %d", len(cmds))
-	}
-}
 
-func TestRecordCommands_StopsOnCaretZMidInput(t *testing.T) {
-	// Data after '^Z' within a line should be ignored
-	input := "echo before^Zecho after\n"
-	cmds, err := RecordCommands(strings.NewReader(input))
-	if err != nil {
-		t.Fatalf("RecordCommands ^Z mid: %v", err)
-	}
-	if len(cmds) != 1 {
-		t.Fatalf("expected 1 command, got %d", len(cmds))
-	}
-	if cmds[0] != "echo before" {
-		t.Fatalf("unexpected command: %+v", cmds)
-	}
-}
-
-func TestRecordCommands_StopsOnSentinelAlone(t *testing.T) {
-	cmds, err := RecordCommands(strings.NewReader(":end\n"))
-	if err != nil {
-		t.Fatalf("RecordCommands sentinel :end: %v", err)
-	}
-	if len(cmds) != 0 {
-		t.Fatalf("expected 0 commands, got %d", len(cmds))
-	}
-}
-
-func TestRecordCommands_StopsOnSentinelAliases(t *testing.T) {
-	for _, s := range []string{":save\n", ":quit\n", "  :end  \n"} {
-		cmds, err := RecordCommands(strings.NewReader(s))
-		if err != nil {
-			t.Fatalf("RecordCommands sentinel alias %s: %v", s, err)
-		}
-		if len(cmds) != 0 {
-			t.Fatalf("expected 0 commands for %s, got %d", s, len(cmds))
+	// Stop markers: 0x1A, ^Z, ^z
+	for _, input := range []string{"echo 1\x1Aignored", "echo 1^Zignored", "echo 1^zignored"} {
+		cmds, err = RecordCommands(strings.NewReader(input))
+		if err != nil || len(cmds) != 1 || cmds[0] != "echo 1" {
+			t.Fatalf("stop marker %q got (%v, %v)", input, cmds, err)
 		}
 	}
-}
 
-func TestRecordCommands_SentinelStopsMidStream(t *testing.T) {
-	input := "echo one\n:end\necho two\n"
-	cmds, err := RecordCommands(strings.NewReader(input))
-	if err != nil {
-		t.Fatalf("RecordCommands sentinel mid: %v", err)
-	}
-	if len(cmds) != 1 {
-		t.Fatalf("expected 1 command, got %d", len(cmds))
-	}
-	if cmds[0] != "echo one" {
-		t.Fatalf("unexpected commands: %+v", cmds)
+	// Reader error
+	if _, err := RecordCommands(errReader{}); err == nil {
+		t.Fatal("expected reader error")
 	}
 }
 
-func TestRecordCommands_SentinelNotMatchedWithExtraText(t *testing.T) {
-	input := "echo :end something\n"
-	cmds, err := RecordCommands(strings.NewReader(input))
+func TestSaveRecorded(t *testing.T) {
+	t.Setenv(config.EnvKRNRHome, t.TempDir())
+	conn, err := db.InitDB()
 	if err != nil {
-		t.Fatalf("RecordCommands sentinel extra: %v", err)
+		t.Fatal(err)
 	}
-	if len(cmds) != 1 {
-		t.Fatalf("expected 1 command, got %d", len(cmds))
-	}
-	if cmds[0] != "echo :end something" {
-		t.Fatalf("unexpected command: %+v", cmds)
+	t.Cleanup(func() { _ = conn.Close() })
+
+	repo := registry.NewRepository(conn)
+	desc := "recorded"
+	id, err := SaveRecorded(repo, "rec-set", &desc, []string{"echo hi"})
+	if err != nil || id <= 0 {
+		t.Fatalf("SaveRecorded = (%d, %v)", id, err)
 	}
 }

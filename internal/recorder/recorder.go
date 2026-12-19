@@ -1,4 +1,4 @@
-// Package recorder provides command recording functionality.
+// Package recorder captures multi-line command sequences from an io.Reader.
 package recorder
 
 import (
@@ -10,7 +10,6 @@ import (
 	"github.com/VoxDroid/krnr/internal/registry"
 )
 
-// sentinel tokens that stop recording
 var sentinelTokens = map[string]struct{}{
 	":end":  {},
 	":save": {},
@@ -24,28 +23,20 @@ func isSentinel(s string) bool {
 
 func shouldKeepLine(s string) bool {
 	t := strings.TrimSpace(s)
-	if t == "" {
-		return false
-	}
-	if strings.HasPrefix(t, "#") {
-		return false
-	}
-	return true
+	return t != "" && !strings.HasPrefix(t, "#")
 }
 
-func processLineAppend(out *[]string, line string) (bool, error) {
+func processLineAppend(out *[]string, line string) bool {
 	trim := strings.TrimSpace(line)
 	if isSentinel(trim) {
-		return true, nil
+		return true
 	}
 	if shouldKeepLine(trim) {
 		*out = append(*out, trim)
 	}
-	return false, nil
+	return false
 }
 
-// truncateAtStop looks for Ctrl+Z (0x1A) or caret sequences '^Z'/'^z' and returns
-// the prefix before the stop marker and a boolean indicating whether a stop was found.
 func truncateAtStop(s string) (string, bool) {
 	if idx := strings.IndexByte(s, 0x1A); idx >= 0 {
 		return s[:idx], true
@@ -59,13 +50,8 @@ func truncateAtStop(s string) (string, bool) {
 	return s, false
 }
 
-// RecordCommands reads lines from r until EOF and returns non-empty, non-comment lines
-// as a slice of commands. Lines starting with '#' are treated as comments and ignored.
-// Special sentinel lines (single-line commands) `:end`, `:save`, and `:quit` stop
-// recording immediately when a line consisting only of that token (after trimming)
-// is encountered. This implementation reads by line using bufio.Reader.ReadString and
-// handles Ctrl+Z (0x1A) and '^Z' sequences by truncating input at the first occurrence
-// so behavior is unchanged while simplifying control flow and reducing cyclomatic complexity.
+// RecordCommands reads lines from r until EOF, a sentinel (:end, :save, :quit),
+// or Ctrl+Z / ^Z, returning non-empty, non-comment commands.
 func RecordCommands(r io.Reader) ([]string, error) {
 	br := bufio.NewReader(r)
 	var out []string
@@ -75,36 +61,22 @@ func RecordCommands(r io.Reader) ([]string, error) {
 			return nil, fmt.Errorf("read commands: %w", err)
 		}
 
-		// Truncate at any stop markers (Ctrl+Z or ^Z/^z) and handle the prefix.
 		if prefix, stopped := truncateAtStop(s); stopped {
-			if stop, err := processLineAppend(&out, prefix); err != nil {
-				return nil, err
-			} else if stop {
-				return out, nil
-			}
+			processLineAppend(&out, prefix)
 			return out, nil
 		}
 
-		// Process the line (without trailing newline)
 		line := strings.TrimRight(s, "\r\n")
-		if stop, err := processLineAppend(&out, line); err != nil {
-			return nil, err
-		} else if stop {
+		if processLineAppend(&out, line) {
 			return out, nil
 		}
-
 		if err == io.EOF {
 			return out, nil
 		}
 	}
 }
 
-// SaveRecorded creates a command set with the given name/description and writes
-// the provided commands into it using the repository. Returns the created command set ID.
+// SaveRecorded creates a command set with the recorded commands.
 func SaveRecorded(r *registry.Repository, name string, description *string, commands []string) (int64, error) {
-	id, err := r.CreateCommandSet(name, description, nil, nil, commands)
-	if err != nil {
-		return 0, err
-	}
-	return id, nil
+	return r.CreateCommandSet(name, description, nil, nil, commands)
 }

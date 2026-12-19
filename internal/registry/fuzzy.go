@@ -2,9 +2,7 @@ package registry
 
 import "strings"
 
-// FuzzyMatch returns true if query fuzzy-matches target.
-// Matching is case-insensitive and succeeds on substring match or if
-// the query characters appear as a subsequence in the target.
+// FuzzyMatch returns true if query fuzzy-matches target (case-insensitive substring or subsequence).
 func FuzzyMatch(target, query string) bool {
 	if query == "" {
 		return true
@@ -14,11 +12,10 @@ func FuzzyMatch(target, query string) bool {
 	if strings.Contains(t, q) {
 		return true
 	}
-	// subsequence match (rune-aware)
 	qr := []rune(q)
 	i := 0
 	for _, ch := range t {
-		if i < len(qr) && qr[i] == ch {
+		if qr[i] == ch {
 			i++
 			if i >= len(qr) {
 				return true
@@ -28,8 +25,6 @@ func FuzzyMatch(target, query string) bool {
 	return false
 }
 
-// fuzzyMatchesCommandSet returns true if the command set matches the query
-// by checking name, description, commands, and tags.
 func fuzzyMatchesCommandSet(cs *CommandSet, query string) bool {
 	if FuzzyMatch(cs.Name, query) {
 		return true
@@ -51,7 +46,7 @@ func fuzzyMatchesCommandSet(cs *CommandSet, query string) bool {
 }
 
 // FuzzySearchCommandSets searches command sets by fuzzy-matching name, description,
-// commands, and tags. It loads full command sets and applies fuzzy matching in Go.
+// commands, and tags.
 func (r *Repository) FuzzySearchCommandSets(query string) ([]CommandSet, error) {
 	sets, err := r.ListCommandSets()
 	if err != nil {
@@ -60,10 +55,7 @@ func (r *Repository) FuzzySearchCommandSets(query string) ([]CommandSet, error) 
 	var out []CommandSet
 	for _, s := range sets {
 		cs, err := r.GetCommandSetByName(s.Name)
-		if err != nil {
-			return nil, err
-		}
-		if cs == nil {
+		if err != nil || cs == nil {
 			continue
 		}
 		if fuzzyMatchesCommandSet(cs, query) {
