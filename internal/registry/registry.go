@@ -381,14 +381,16 @@ func (r *Repository) ListCommandSetsByTag(tag string) ([]CommandSet, error) {
 
 // SearchCommandSets performs case-insensitive substring search across names,
 // descriptions, commands, and tags.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 func (r *Repository) SearchCommandSets(query string) ([]CommandSet, error) {
-	q := "%" + query + "%"
+	q := "%" + likeEscaper.Replace(query) + "%"
 	rows, err := r.db.Query(`SELECT DISTINCT cs.id, cs.name, cs.description, cs.author_name, cs.author_email, cs.created_at, cs.last_run
 		FROM command_sets cs
 		LEFT JOIN commands c ON cs.id = c.command_set_id
 		LEFT JOIN command_set_tags cst ON cs.id = cst.command_set_id
 		LEFT JOIN tags t ON t.id = cst.tag_id
-		WHERE cs.name LIKE ? OR cs.description LIKE ? OR c.command LIKE ? OR t.name LIKE ?
+		WHERE cs.name LIKE ? ESCAPE '\' OR cs.description LIKE ? ESCAPE '\' OR c.command LIKE ? ESCAPE '\' OR t.name LIKE ? ESCAPE '\'
 		ORDER BY cs.name ASC`, q, q, q, q)
 	if err != nil {
 		return nil, err

@@ -60,6 +60,14 @@ var runCmd = &cobra.Command{
 			}
 			resolved := ui.SubstituteParams(rawCmds, params)
 
+			if !force {
+				for _, c := range resolved {
+					if err := security.CheckAllowed(c); err != nil {
+						return fmt.Errorf("refusing to run potentially dangerous command '%s': %w (use --force to override)", c, err)
+					}
+				}
+			}
+
 			if confirmFlag && !confirmPrompt(fmt.Sprintf("Run '%s' (%d commands)?", cs.Name, len(resolved))) {
 				_, _ = fmt.Fprintln(stdoutDst, "aborted")
 				return nil
@@ -71,11 +79,6 @@ var runCmd = &cobra.Command{
 				errOut = stderrDst
 			}
 			for _, c := range resolved {
-				if !force {
-					if err := security.CheckAllowed(c); err != nil {
-						return fmt.Errorf("refusing to run potentially dangerous command '%s': %w (use --force to override)", c, err)
-					}
-				}
 				if !suppress {
 					_, _ = fmt.Fprintf(stdoutDst, "-> %s\n", c)
 				}

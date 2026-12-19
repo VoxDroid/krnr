@@ -1,21 +1,15 @@
 # Registry
 
-The registry package (`internal/registry`) provides CRUD operations for `CommandSet` and `Command` models.
+The registry package (`internal/registry`) provides CRUD, tagging, search, and version-history operations over `CommandSet`, `Command`, and `Version` models backed by SQLite.
 
-Key functions:
-
+## Key Functions
 - `NewRepository(db *sql.DB) *Repository` — construct a repository.
-- `(*Repository) CreateCommandSet(name string, description *string, authorName *string, authorEmail *string) (int64, error)` — create a new named workflow; author metadata is optional.
-- `(*Repository) AddCommand(commandSetID int64, position int, cmd string) (int64, error)` — add a command to a set.
-- `(*Repository) GetCommandSetByName(name string) (*CommandSet, error)` — fetch set and its ordered commands (includes `AuthorName`, `AuthorEmail`, and `Tags`).
-- `(*Repository) ListCommandSets() ([]CommandSet, error)` — list sets (without commands; includes author metadata and `Tags`).
-- `(*Repository) DeleteCommandSet(name string) error` — delete a set and its commands.
-- `(*Repository) AddTagToCommandSet(commandSetID int64, tag string) error` — add a tag to a set (creates tag if needed).
-- `(*Repository) RemoveTagFromCommandSet(commandSetID int64, tag string) error` — remove a tag from a set.
-- `(*Repository) ListTagsForCommandSet(commandSetID int64) ([]string, error)` — list tags for a set.
-- `(*Repository) ListCommandSetsByTag(tag string) ([]CommandSet, error)` — list sets that have the given tag.
-- `(*Repository) SearchCommandSets(query string) ([]CommandSet, error)` — search sets by name, description, or contained commands.
-
-Tags are stored in `tags` and `command_set_tags` tables; the `Get` and `List` calls populate the `Tags` field on returned `CommandSet` values.
-
-The tests in `internal/registry/registry_test.go` perform basic end-to-end CRUD operations against an in-memory SQLite file created with the project's DB initialiser.
+- `(*Repository) CreateCommandSet(name string, description, authorName, authorEmail *string, initialCommands []string) (int64, error)` — create a named workflow with initial commands and optional metadata.
+- `(*Repository) AddCommand(commandSetID int64, position int, cmd string) (int64, error)` — append a command to a set.
+- `(*Repository) GetCommandSetByName(name string) (*CommandSet, error)` — fetch a set, its ordered commands, author metadata, and `Tags`.
+- `(*Repository) ListCommandSets() ([]CommandSet, error)` — list sets with author metadata and `Tags`.
+- `(*Repository) UpdateCommandSet(...)` / `UpdateCommandSetAndReplaceCommands(...)` / `ReplaceCommands(...)` — update metadata, tags, or commands and record a version snapshot.
+- `(*Repository) DeleteCommandSet(name string) error` — delete a command set and its commands.
+- `(*Repository) AddTagToCommandSet(commandSetID int64, tag string) error` / `RemoveTagFromCommandSet` / `ListTagsForCommandSet` / `ListCommandSetsByTag`.
+- `(*Repository) SearchCommandSets(query string) ([]CommandSet, error)` — case-insensitive substring search (with escaped SQL `LIKE` wildcards) across names, descriptions, commands, and tags (`Tags` field is populated by `GetCommandSetByName` and `ListCommandSets`).
+- `(*Repository) ListVersionsByName` / `ApplyVersionByName` / `DeleteVersionByName` / `GetVersion` — inspect, roll back, or delete command set versions.

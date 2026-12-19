@@ -46,11 +46,11 @@ func Sanitize(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for _, r := range s {
-		switch r {
-		case '\u200B', '\u200C', '\u200D', '\uFEFF':
-			continue
-		case '\t', '\n', '\r':
+		if r == '\t' || r == '\n' || r == '\r' {
 			b.WriteRune(r)
+			continue
+		}
+		if unicode.Is(unicode.Cf, r) {
 			continue
 		}
 		if unicode.IsControl(r) {

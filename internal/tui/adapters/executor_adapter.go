@@ -54,9 +54,10 @@ func (e *executorAdapter) Run(ctx context.Context, _ string, commands []string) 
 	run := &runHandleImpl{ch: rchan, cancel: cancel}
 
 	go func() {
+		defer cancel()
 		defer close(rchan)
 		for _, cmdText := range commands {
-			if !sendEvent(ctx, rchan, RunEvent{Line: fmt.Sprintf("-> %s", cmdText)}) {
+			if !sendEvent(ctx, rchan, RunEvent{Line: sanitize.RunOutput(fmt.Sprintf("-> %s", cmdText))}) {
 				return
 			}
 			if err := e.execAndStream(ctx, cmdText, rchan, run); err != nil {
@@ -76,6 +77,7 @@ func (e *executorAdapter) execAndStream(ctx context.Context, cmdText string, rch
 	rOut, wOut := io.Pipe()
 	rIn, wIn := io.Pipe()
 	run.setStdin(wIn)
+	defer run.setStdin(nil)
 	stopClose := context.AfterFunc(ctx, func() {
 		_ = rOut.Close()
 		_ = wIn.Close()
@@ -84,10 +86,8 @@ func (e *executorAdapter) execAndStream(ctx context.Context, cmdText string, rch
 
 	execErr := make(chan error, 1)
 	go func() {
-		// Wrap stdin so the executor detects a terminal fd and activates
-		// hybrid PTY mode (stdin/ctty via PTY, stdout/stderr via pipes).
-		// This lets interactive prompts (sudo password) work while keeping
-		// stdout as a pipe so programs like fastfetch use simple output.
+		// Prepare stdin reader for the child process while keeping stdout/stderr
+		// connected to pipes for sanitized TUI streaming.
 		stdinReader := prepareStdin(rIn)
 		execErr <- e.runner.Execute(ctx, cmdText, "", stdinReader, wOut, wOut)
 		_ = wOut.Close()

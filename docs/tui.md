@@ -1,79 +1,22 @@
-# TUI Design (draft)
+# Interactive Terminal UI (`krnr tui`)
 
-This document describes the design and architecture for the `krnr` Terminal UI (TUI).
-It is a living document and will be refined as we iterate on the UX and implementation.
+`krnr tui` provides a 10-mode interactive Bubble Tea + Lip Gloss terminal workbench (`cmd/tui.go`, `cmd/tui/ui/`) that reuses CLI internals through thin adapters in `internal/tui/adapters/`.
 
-Goals
-- Provide interactive equivalents for the existing CLI commands so users can perform the same interactive tasks through visuals (parity for interactive workflows).
-- Keep the CLI as the canonical scripting interface; the TUI delegates to internal packages and acts as a presentation layer.
-- Keyboard-first, accessible, testable architecture with headless tests and cross-platform CI coverage.
+## Modes & Keybindings
+- **Browse / Filter**: `j`/`k` or `↑`/`↓` navigate, `/` filter, `Enter` run selected set (prompts for `{{param}}` values if present), `n` new set, `e` open in-TUI modal editor, `d` delete (with confirmation), `v` version history & rollback, `m` actions palette (export, import, install/uninstall/status, reload), `t` toggle `amber` / `high-contrast` theme, `R` reload registry, `?` help, `q` quit.
+- **Flags**: `krnr tui --theme amber|high-contrast`.
+- **Layout**: Full-viewport responsive split-pane browse view (`COMMAND SETS` + `INSPECTOR`) and centered modals with a bottom-pinned status/keybinding footer.
 
-High-level architecture
+## Adapter Interfaces (`internal/tui/adapters/adapters.go`)
+- `RegistryAdapter`: `ListCommandSets`, `GetCommandSet`, `GetCommands`, `SaveCommandSet`, `DeleteCommandSet`, `ReplaceCommands`, `UpdateCommandSet`, `UpdateCommandSetAndReplaceCommands`, `ListVersionsByName`, `ApplyVersionByName`, `DeleteVersionByName` (all take `ctx context.Context` and `CommandSetSummary`).
+- `ExecutorAdapter`: `Run(ctx context.Context, name string, commands []string) (RunHandle, error)`.
+- `ImportExportAdapter`: `Export(ctx, name, dest) error`, `ImportSet(ctx, src, policy, dedupe) error`, `ImportDB(ctx, src, overwrite) error`.
+- `InstallerAdapter`: `Install(ctx, opts install.Options) ([]string, error)`, `Uninstall(ctx) ([]string, error)`.
 
-- `cmd/tui` — program entrypoint. Wires the UI framework (Bubble Tea) to an `internal/tui` application model and adapters.
-- `internal/tui` — framework-agnostic domain layer: adapter interfaces (Registry, Executor, ImporterExporter, Installer), UI models, and test helpers. This package must not import Bubble Tea or lipgloss.
-- `internal/tui/adapters` — concrete adapters that implement the interfaces by delegating to existing packages (e.g., `registry`, `executor`, `exporter`, `importer`, `install`). These adapters live in `internal/tui/adapters` and are tested against `internal/tui` mocks.
-- `cmd/tui/*` — Bubble Tea view & controller code that calls into `internal/tui` model and adapters.
+## Output Sanitization (`internal/tui/sanitize`)
+All streamed run output and announced command headers pass through `sanitize.RunOutput`:
+- Strips invalid UTF-8 / raw 8-bit C1 bytes, OSC/DCS/APC/PM/SOS sequences (terminated and unterminated), non-SGR CSI sequences, lone ESC, and raw C0/C1/DEL control bytes.
+- Preserves strict 7-bit SGR color codes (`\x1b\[[0-9;:]*m`) and caps cursor-forward expansion at 256 spaces.
 
-Adapters & interfaces (summary)
-- RegistryAdapter:
-  - ListCommandSets() ([]registry.CommandSet, error)
-  - GetCommandSetByName(name string) (registry.CommandSet, error)
-  - SaveCommandSet(cs registry.CommandSet) error
-  - DeleteCommandSet(name string) error
-  - Tag operations, version listing & apply
-- ExecutorAdapter:
-  - RunCommandSet(ctx, name, opts) (RunHandle, error)
-  - RunHandle exposes an events channel for stdout/stderr lines and a Cancel() function
-- Importer/Exporter:
-  - ExportSet(name, dst) error
-  - ImportSet(file, policy) error
-- InstallerAdapter:
-  - Install(...)
-  - Uninstall(...)
-
-UI Model responsibilities (framework-agnostic)
-- Load data for screens (list, details, history)
-- Provide actions that return channels or commands (run + stream, import/export)
-- Communicate progress and status via typed events, not UI framework primitives
-
-Testing strategy
-- Unit tests for `internal/tui` model using mock adapters.
-- Headless UI tests: run Bubble Tea programs in a pseudo-tty (pty) in CI to assert rendering and interaction flows. We include simple headless unit tests that simulate key presses and run streaming behavior by using fake adapters; run them locally with `go test ./cmd/tui/... -v`.
-- E2E harness to exercise run/streaming behavior with a fake executor runner.
-
-Accessibility & theming
-- High-contrast mode: toggle with `T` inside the TUI. This switches to a high-contrast color scheme to improve readability in low-vision or busy terminal themes.
-- Menu modal: press `m` to open the **Menu** modal which contains actions like `Export database`, `Import database`, `Import set`, `Install`, `Uninstall`, and `Status`. Export/Import invoke the existing adapter-backed logic so the TUI delegates to the same exporter/importer paths as the CLI.
-
-Key handling and spaces
-- Note: different terminals may report the spacebar as either a `KeyRunes` event with a single `' '` rune or as a `KeySpace` event. The TUI now handles both forms consistently for editor input and the list filter so pressing the spacebar reliably inserts a space character regardless of environment. Tests were added to prevent regressions.
-
-Sanitizing run output
-- The TUI now sanitizes streaming command output shown inside the output viewport to remove control sequences that affect global terminal state (e.g., alternate screen, clear-screen, cursor movements, and OSC sequences) while preserving SGR color codes. Cursor-forward sequences are converted to spaces and cursor-horizontal-absolute to separators for readability. This prevents external commands like `fastfetch` from deforming the TUI layout. The sanitizer is conservative and tested; see `internal/tui/sanitize` for details.
-
-Interactive commands & hybrid PTY
-- The TUI supports running interactive commands that require user input (e.g., `sudo` password prompts, `pacman` confirmations). When a run is in progress, typed keys are forwarded to the process stdin.
-- The executor uses a **hybrid PTY** approach: stdin and the controlling terminal use a PTY so programs that read from `/dev/tty` work, while stdout/stderr remain as pipes for viewport-friendly output.
-- While a PTY-backed child runs, the host terminal's local echo is temporarily disabled so password input is not visible to observers of the host terminal; the TUI forwards keystrokes into the process while preserving how output renders in the viewport.
-- All prompts and output appear inside the **run output panel** (viewport), not in the footer or bottom bar.
-- Output streams live — no keypress required to see results.
-
-
-CI
-- We added a GitHub Actions workflow `.github/workflows/tui-ci.yml` to run `go test ./... -v` across Ubuntu, Windows and macOS. The workflow validates headless UI tests and the rest of the test suite on PRs and pushes to `main`.
-Accessibility
-- Keyboard-first navigation and clear help (`?`), discoverable keybindings
-- High-contrast theme option and avoid relying on color for meaning
-- Add an accessibility checklist and include it in CI gates
-
-Milestones
-1. Adapter interfaces & `internal/tui` model skeleton
-2. Adapters that bridge to `internal/registry` and `internal/executor` (mocked implementations for tests)
-3. Bubble Tea UI components (list, detail, run modal, logs) and integration tests
-4. Headless UI tests & CI integration
-5. Accessibility, theming, docs, packaging changes
-
-Notes
-- Keep adapters small and easily mockable; prefer returning channels of typed events to tight-coupling the UI.
-- Avoid UI logic in adapters; adapters should translate domain operations into simple primitives (list, get, run, stream, cancel).
+## Testing & CI
+Headless Bubble Tea layout matrix tests (`cmd/tui/ui/layout_matrix_test.go`) and unit tests run on every PR in `.github/workflows/ci.yml` with `-race` and 100.0% coverage enforcement.

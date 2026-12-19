@@ -9,14 +9,14 @@ krnr defaults to **safe execution**: it will not run obviously destructive comma
 - Use `--dry-run`, `--confirm`, and `--verbose` to preview execution without performing risky operations.
 - `krnr delete` prompts interactively by default and accepts `--yes` to skip prompts for automation.
 - `krnr install` prints a detailed plan and requires confirmation (or `--yes`) before modifying file system state or persistent PATH values.
-- Parameter values that look like secrets (names such as `token`, `secret`, `password`, etc.) or that are supplied from environment variables are redacted in CLI output and dry-run/verbose prints.
+- Parameter values that look like Secret parameter name detection (`internal/security.IsSecretParamName`) is provided as a reusable helper; automatic output redaction in `krnr run` logs is planned as a future enhancement.
 
 ## Checklist (what we did)
 
 - [x] Added conservative safety checks in `internal/security` to catch obviously destructive patterns and block them by default.
 - [x] Added `--force` to allow override in trusted automation contexts.
 - [x] Ensured `krnr delete` and `krnr install` require explicit confirmation by default and support `--yes` for non-interactive usage.
-- [x] Added parameter redaction so secrets from `--param` (env-bound or secret-looking names) are replaced with `<redacted>` in dry-run and printed output.
+- [x] Added parameter redaction so Secret parameter name detection (`internal/security.IsSecretParamName`) is provided as a reusable helper; automatic output redaction in `krnr run` logs is planned as a future enhancement.
 - [x] Added unit and CLI tests to exercise destruction-blocking, prompt behavior, and redaction (`cmd/*_test.go`, `internal/security/*_test.go`).
 
 ## Planned / follow-ups

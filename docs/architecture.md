@@ -3,7 +3,7 @@
 krnr (Kernel Runner) is designed as a small, modular Go application with clear separation of concerns:
 
 - CLI Layer (`cmd/`)
-  - Built using Cobra, provides user-facing commands (`save`, `run`, `list`, `describe`, `edit`, `delete`, `export`, `import`).
+  - Built using Cobra, provides user-facing commands (`save`, `record`, `run`, `list`, `describe`, `edit`, `delete`, `tag`, `history`, `rollback`, `whoami`, `export`, `import`, `install`, `uninstall`, `status`, `tui`, `version`).
   - Commands are thin: they parse flags and orchestrate calls into services.
 
 - Registry Service (`internal/registry`)
@@ -19,7 +19,7 @@ krnr (Kernel Runner) is designed as a small, modular Go application with clear s
   - Streams stdout/stderr through caller-provided writers so the CLI can forward or capture output.
 
 - Utilities (`internal/utils`, `internal/user`, `internal/recorder`, `internal/security`)
-  - Editor opener (`internal/utils.OpenEditor`) that respects `$EDITOR` that respects `$EDITOR` and provides sensible fallbacks. The editor helper is testable by setting `EDITOR` to a script during tests.
+  - Editor opener (`internal/utils.OpenEditor`) that respects `$EDITOR` and provides sensible fallbacks. The editor helper is testable by setting `EDITOR` to a script during tests.
   - Recorder (`internal/recorder`) — small helper to record commands from stdin and save them into the registry. Useful for interactive capture of multi-line workflows.
   - User identity (`internal/user`) — persistent, simple author identity (`whoami`) that can be used as default author metadata for `save` operations.
   - Confirmation helper (`internal/utils`) and safety checks (`internal/security`).
@@ -31,7 +31,7 @@ Design notes:
 - Global-first: the DB is location-aware (see `internal/config`) and uses a single file (`~/.krnr/krnr.db` by default) to provide global access across directories and shells.
 - Scriptless: workflows are stored in the database not in per-project script files.
 - Safe defaults: commands do not run in background; default behavior is stop-on-error.
-- Cross-platform: execution paths use OS-native shells (`cmd/pwsh` on Windows, `sh` on Unix).
+- Cross-platform: execution paths use OS-native shells (`cmd/pwsh` on Windows, `bash` on Unix).
 
 Diagram (conceptual):
 

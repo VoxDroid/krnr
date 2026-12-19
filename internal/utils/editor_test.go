@@ -74,12 +74,16 @@ func TestOpenEditor(t *testing.T) {
 	// Default Unix & Windows fallbacks
 	t.Setenv("EDITOR", "")
 	currentOS = "linux"
-	_ = OpenEditor("/tmp/a")
+	if err := OpenEditor("/tmp/a"); err != nil {
+		t.Fatalf("OpenEditor: %v", err)
+	}
 	if capturedName != "vi" {
 		t.Fatalf("expected vi on linux, got %q", capturedName)
 	}
 	currentOS = "windows"
-	_ = OpenEditor("/tmp/a")
+	if err := OpenEditor("/tmp/a"); err != nil {
+		t.Fatalf("OpenEditor: %v", err)
+	}
 	if capturedName != "notepad" {
 		t.Fatalf("expected notepad on windows, got %q", capturedName)
 	}

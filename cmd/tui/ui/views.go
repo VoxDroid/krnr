@@ -20,7 +20,7 @@ func (a *App) View() string {
 		parts = append(parts, a.renderToast())
 		toastH = 1
 	}
-	bodyH := maxInt(8, a.height-2-toastH)
+	bodyH := maxInt(1, a.height-2-toastH)
 	body := a.renderBody(bodyH)
 	if a.mode != ModeBrowse && a.mode != ModeFilter {
 		body = lipgloss.Place(a.width, bodyH, lipgloss.Center, lipgloss.Center, body)
@@ -98,7 +98,11 @@ func (a *App) renderListContent(innerW, innerH int) string {
 		lines = append(lines, a.theme.Muted.Render(truncateRunes("filter: "+a.filterQuery, innerW)))
 	}
 	if len(a.filtered) == 0 {
-		lines = append(lines, a.theme.Muted.Render(truncateRunes("No sets. Press 'n' to create.", innerW)))
+		msg := "No sets. Press 'n' to create."
+		if a.filterQuery != "" {
+			msg = "No sets match filter."
+		}
+		lines = append(lines, a.theme.Muted.Render(truncateRunes(msg, innerW)))
 		return strings.Join(lines, "\n")
 	}
 	maxRows := maxInt(1, innerH-len(lines))
@@ -141,7 +145,7 @@ func (a *App) renderDetailContent(innerW, innerH int) string {
 		lines = append(lines, a.theme.Label.Render("Params: ")+a.theme.StatusWarn.Render(truncateRunes(strings.Join(params, ", "), maxInt(4, innerW-8))))
 	}
 	lines = append(lines, a.theme.Label.Render("Commands:"))
-	rem := maxInt(1, innerH-len(lines))
+	rem := innerH - len(lines)
 	for i, c := range d.Commands {
 		if i >= rem {
 			break
@@ -184,15 +188,19 @@ func (a *App) renderEditor(bodyH int) string {
 		}
 		val := strings.ReplaceAll(f.val, "\n", " ; ")
 		if compact {
-			row := truncateRunes(f.label+": "+val+cursor, innerW)
+			rowW := maxInt(4, innerW-2)
 			if i == a.editorFocus {
-				lines = append(lines, a.theme.StatusWarn.Render("> "+row))
+				lines = append(lines, a.theme.StatusWarn.Render("> "+tailRunes(f.label+": "+val+cursor, rowW)))
 			} else {
-				lines = append(lines, a.theme.Value.Render("  "+row))
+				lines = append(lines, a.theme.Value.Render("  "+truncateRunes(f.label+": "+val, rowW)))
 			}
 		} else {
 			boxW := maxInt(12, innerW-2)
-			lines = append(lines, a.theme.Label.Render(f.label), st.Width(boxW).Render(truncateRunes(val+cursor, boxW-2)))
+			shown := truncateRunes(val, boxW-2)
+			if i == a.editorFocus {
+				shown = tailRunes(val+cursor, boxW-2)
+			}
+			lines = append(lines, a.theme.Label.Render(f.label), st.Width(boxW).Render(shown))
 		}
 	}
 	if a.editorErr != "" {
@@ -219,7 +227,12 @@ func (a *App) renderParams(bodyH int) string {
 			st = a.theme.StatusWarn
 			prefix = "> "
 		}
-		lines = append(lines, st.Render(truncateRunes(fmt.Sprintf("%s{{%s}} = %s%s", prefix, a.paramNames[i], a.paramValues[i], cursor), innerW)))
+		row := fmt.Sprintf("%s{{%s}} = %s%s", prefix, a.paramNames[i], a.paramValues[i], cursor)
+		if i == a.paramFocus {
+			lines = append(lines, st.Render(tailRunes(row, innerW)))
+		} else {
+			lines = append(lines, st.Render(truncateRunes(row, innerW)))
+		}
 	}
 	return a.modalFrame(innerW+4, strings.Join(lines, "\n"))
 }
@@ -272,7 +285,7 @@ func (a *App) renderVersions(bodyH int) string {
 			st := a.theme.Item
 			if i == a.versionCursor {
 				prefix = "> "
-				st = a.theme.ItemSelected
+				st = a.theme.ItemSelected.Width(innerW)
 			}
 			row := fmt.Sprintf("%sv%d [%s] %s (%d cmds)", prefix, v.Version, v.Operation, v.CreatedAt, len(v.Commands))
 			lines = append(lines, st.Render(truncateRunes(row, innerW)))
@@ -286,12 +299,15 @@ func (a *App) renderMenu(bodyH int) string {
 	innerW := clampInt(76, 20, maxInt(20, a.width-8))
 	lines := []string{a.theme.ModalTitle.Render("ACTIONS PALETTE")}
 	showHint := innerW >= 54
-	for i, e := range menuEntries {
+	maxRows := maxInt(1, bodyH-6)
+	start, end := windowBounds(a.menuCursor, len(menuEntries), maxRows)
+	for i := start; i < end; i++ {
+		e := menuEntries[i]
 		prefix := "  "
 		st := a.theme.Item
 		if i == a.menuCursor {
 			prefix = "> "
-			st = a.theme.ItemSelected
+			st = a.theme.ItemSelected.Width(innerW)
 		}
 		row := prefix + e.Label
 		if showHint {
@@ -324,9 +340,16 @@ func (a *App) renderConfirm() string {
 	lines := []string{
 		a.theme.StatusWarn.Render(truncateRunes("CONFIRM: "+a.confirmTitle, innerW)),
 		a.theme.Value.Render(truncateRunes(a.confirmMessage, innerW)),
-		a.theme.KeyHint.Render("[y / Enter]") + a.theme.Muted.Render(" Confirm  ") + a.theme.KeyHint.Render("[n / Esc]") + a.theme.Muted.Render(" Cancel"),
+		a.renderConfirmHint(innerW),
 	}
 	return a.modalFrame(innerW+4, strings.Join(lines, "\n"))
+}
+
+func (a *App) renderConfirmHint(innerW int) string {
+	if innerW < 37 {
+		return a.theme.KeyHint.Render("[y/Enter]") + a.theme.Muted.Render(" Yes  ") + a.theme.KeyHint.Render("[n/Esc]") + a.theme.Muted.Render(" No")
+	}
+	return a.theme.KeyHint.Render("[y / Enter]") + a.theme.Muted.Render(" Confirm  ") + a.theme.KeyHint.Render("[n / Esc]") + a.theme.Muted.Render(" Cancel")
 }
 
 func (a *App) renderHelp(bodyH int) string {

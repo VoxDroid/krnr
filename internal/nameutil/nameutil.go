@@ -22,7 +22,7 @@ func ValidateName(name string) error {
 		return fmt.Errorf("invalid name: contains invalid encoding")
 	}
 	for _, r := range name {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return fmt.Errorf("invalid name: contains control character U+%04X (%q)", r, r)
 		}
 	}
@@ -47,9 +47,8 @@ func SanitizeName(name string) (string, bool) {
 			changelog = true
 			continue
 		}
-		// remove zero-width and other invisible separators
-		switch r {
-		case '\u200B', '\u200C', '\u200D', '\uFEFF':
+		// remove zero-width, bidi overrides, and other invisible format characters
+		if unicode.Is(unicode.Cf, r) {
 			changelog = true
 			continue
 		}

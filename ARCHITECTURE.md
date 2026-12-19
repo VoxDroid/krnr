@@ -49,7 +49,7 @@ Every destructive or high-impact operation (`DeleteSet`, `RollbackVersion`, `Del
 ## 4. Security & Sanitization Pipeline
 
 1. **Name & Command Validation**: Rejects invalid UTF-8 and NUL bytes; `nameutil.SanitizeName` strips invisible zero-width copy/paste characters (`U+200B..U+200D`, `U+FEFF`).
-2. **Destructive Pattern Guard (`internal/security`)**: Blocks `rm -rf /`, `rm -fr /`, `rm -rf ~`, `chmod -R 777 /`, `mkfs.*`, `dd ... of=/dev/*`, `curl ... | bash`, `wget ... | sh`, and fork bombs unless explicitly bypassed via CLI `--force`.
+2. **Destructive Pattern Guard (`internal/security`)**: Blocks `rm -rf /`, `rm -fr /`, `rm -rf ~`, `chmod -R 777 /`, `mkfs.*`, `dd ... if=... / of=/dev/*, apt-get remove, yum remove, wipefs`, `curl ... | bash`, `wget ... | sh`, and fork bombs unless explicitly bypassed via CLI `--force`.
 3. **Terminal Escape Sanitizer (`internal/tui/sanitize` + `executor_adapter.go`)**: Buffers split CSI, OSC (both BEL `\x07` and ST `\x1b\\`), and DCS sequences across read chunks with a 1024-byte carry cap and 256-space cursor expansion cap to prevent OOM or terminal hijacking.
 4. **Atomic Profile Storage (`internal/user`)**: Writes `whoami.json` via temporary file, `0600` mode, and atomic rename.
 

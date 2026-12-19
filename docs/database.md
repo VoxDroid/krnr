@@ -20,7 +20,7 @@ See `internal/db/schema.sql` for the canonical schema. Key tables:
 
 ## Migrations
 
-Migrations are applied at startup by `internal/db.ApplyMigrations` (the schema is embedded via `go:embed`).
+Migrations are applied at startup by `internal/db.ApplyMigrations(conn *sql.DB) error` (the base schema is embedded via `go:embed`, and `ApplyMigrations` dynamically adds `author_name`/`author_email` columns and enforces trimmed-name uniqueness triggers and indexes).
 
 To run tests that exercise DB creation and migrations:
 

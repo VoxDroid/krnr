@@ -36,7 +36,7 @@ def parse_go_cover(
             if stmts == 0:
                 continue
             hits = int(count_str)
-            file_part, span = loc_part.split(":", 1)
+            file_part, span = loc_part.rsplit(":", 1)
             if file_part.startswith(prefix):
                 file_part = file_part[len(prefix):]
             start_pos, end_pos = span.split(",", 1)
@@ -107,7 +107,7 @@ def write_lcov(
             out_lines.append(f"FN:{ln},{fn_name}")
         fnh = 0
         for _, fn_name, pct in fn_list:
-            hit = 1 if pct == 100.0 else 0
+            hit = 1 if pct > 0.0 else 0
             if hit:
                 fnh += 1
             out_lines.append(f"FNDA:{hit},{fn_name}")

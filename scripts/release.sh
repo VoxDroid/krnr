@@ -61,7 +61,7 @@ done
 if [ ${#existing[@]} -eq 0 ]; then
   echo "No release artifacts to checksum"
 else
-  shasum -a 256 "${existing[@]}" > "krnr-${VERSION}-SHA256SUMS"
+  $(command -v sha256sum >/dev/null 2>&1 && echo "sha256sum" || echo "shasum -a 256") "${existing[@]}" > "krnr-${VERSION}-SHA256SUMS"
 fi
 popd > /dev/null
 

@@ -92,7 +92,7 @@ var describeCmd = &cobra.Command{
 				return fmt.Errorf("command set '%s' not found", args[0])
 			}
 			_, _ = fmt.Fprintf(stdoutDst, "Name: %s\n", cs.Name)
-			if cs.Description.Valid {
+			if cs.Description.Valid && strings.TrimSpace(cs.Description.String) != "" {
 				_, _ = fmt.Fprintf(stdoutDst, "Description: %s\n", cs.Description.String)
 			}
 			if cs.AuthorName.Valid && strings.TrimSpace(cs.AuthorName.String) != "" {
