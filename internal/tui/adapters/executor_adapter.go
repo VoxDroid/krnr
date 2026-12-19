@@ -232,7 +232,7 @@ func trailingIncompleteEscape(s string) string {
 	// that should be carried into the next read for proper detection.
 	// Cap the carry size to avoid unbounded growth.
 	if len(tail) > 1024 {
-		return tail[len(tail)-1024:]
+		return ""
 	}
 	return tail
 }

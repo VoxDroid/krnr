@@ -220,10 +220,16 @@ var whoamiSetCmd = &cobra.Command{
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("--name is required")
 		}
+		name = strings.TrimSpace(name)
+		email = strings.TrimSpace(email)
 		if err := user.SetProfile(user.Profile{Name: name, Email: email}); err != nil {
 			return err
 		}
-		_, _ = fmt.Fprintf(stdoutDst, "saved author profile: %s <%s>\n", name, email)
+		if email != "" {
+			_, _ = fmt.Fprintf(stdoutDst, "saved author profile: %s <%s>\n", name, email)
+		} else {
+			_, _ = fmt.Fprintf(stdoutDst, "saved author profile: %s\n", name)
+		}
 		return nil
 	},
 }

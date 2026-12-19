@@ -3,7 +3,6 @@
 All notable changes to **krnr** are documented in this file.
 
 ## [2.0.0]
-
 ### Hardening & Quality Audit
 - **Responsive TUI Layout (`cmd/tui/ui`)**: Fixed right-edge footer overflow and truncation across all 10 screen modes and terminal widths (`60x20` to `160x45`) with dynamic width/height budgeting and viewport scrolling.
 - **Go Report Card A+ (100%)**: Refactored cyclomatic complexity so every function across production and test code is `gocyclo <= 15`, added missing doc comments, and enforced `gofmt -s` and `gocyclo` in CI.
@@ -14,8 +13,7 @@ All notable changes to **krnr** are documented in this file.
 
 ### Added
 - **Rebuilt 10-Mode Finite-State Bubble Tea TUI (`cmd/tui/ui`)**: Two-pane Carbon Amber and High Contrast workbench with live fuzzy/`#tag` filtering, atomic create/edit modal, automatic `{{param}}` prompting, live streaming console with stdin piping, version history drawer, Actions palette, and universal confirmation modals.
-- **Headless Blender 3D Project Icon**: Reproducible Cycles 3D machined icon (`scripts/render_icon_blender.py` -> `assets/logo/logo.png`, `assets/logo/logo.svg`).
-- **Comprehensive GitHub Pages Documentation (`docs/`)**: Interactive Command & Parameter Lab, searchable 18-command CLI reference, TUI screenshot & GIF gallery, setup matrix, SVG technical architecture, and light/dark theme switcher.
+- **Comprehensive GitHub Pages Documentation (`docs/`)**: Interactive Command & Parameter Lab, searchable 23-command CLI reference, TUI screenshot & GIF gallery, setup matrix, SVG technical architecture, and light/dark theme switcher.
 - **100.00% Go & LCOV Coverage Gate**: `scripts/cov2lcov.py` and `.github/workflows/ci.yml` enforcing 100.0% Go statement coverage and 100.00% LCOV line coverage with `-race` and `go vet`.
 - **1280x640 Social Preview & Updated Media**: Borderless high-readability social preview (`assets/social_preview.png`), four v2.0.0 TUI screenshots, and updated TUI/CLI animated GIFs.
 - **Repository Hygiene & Governance**: `ARCHITECTURE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`, `.github/dependabot.yml`, issue/PR templates, and cross-platform release workflow.

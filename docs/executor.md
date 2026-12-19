@@ -5,7 +5,7 @@ OS-aware manner.
 
 Key points:
 
-- Uses `cmd /C <cmd>` on Windows by default and `bash -c <cmd>` on Unix-like
+- Uses `cmd /C <cmd>` on Windows by default and `sh -c <cmd>` on Unix-like
   systems.
 - Supports `DryRun` (no execution) and `Verbose` (prints dry-run messages).
 - Execution streams stdout and stderr to provided writers **live** via

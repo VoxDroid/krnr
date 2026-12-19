@@ -424,7 +424,10 @@ func TestAppParamsAndRunConsole(t *testing.T) {
 	// Send stdin while active
 	typeStr(app, "yes")
 	app.Update(keyMsg("backspace"))
-	app.Update(keyMsg("enter"))
+	_, writeCmd := app.Update(keyMsg("enter"))
+	if writeCmd != nil {
+		writeCmd()
+	}
 	if !strings.Contains(mh.written, "ye\n") {
 		t.Fatalf("expected stdin written, got %q", mh.written)
 	}

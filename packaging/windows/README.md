@@ -6,7 +6,7 @@ Quick start (local, Windows):
 - Run the MSI builder: `powershell -File packaging/windows/wix/build.ps1 -BuildOutputPath .\\build -ProductVersion 0.1.0`
 
 CI notes:
-- `/.github/workflows/build-msi-windows.yml` performs the build on `windows-latest`, produces an MSI and uploads it to GitHub Releases. The release job was extended in `release.yml` to build the MSI on release tags and upload it to the release.
+- `.github/workflows/release.yml` builds cross-platform binaries and SHA-256 checksums on release tags (`v*`) and publishes them to GitHub Releases. Local Windows MSI builds use `packaging/windows/wix/build.ps1`.
 - The workflow computes SHA256 for the MSI; the `packaging/windows/winget/krnr.yml` file is a manifest template — CI should replace the `Url` and `Sha256` values before submitting to winget-pkgs. We plan to automate manifest updates and PR creation on release.
 
 Signing & packaging notes:

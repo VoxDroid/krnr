@@ -70,7 +70,7 @@ Headless tests:
 
 Run `go test ./cmd/tui/... -v` to execute the headless TUI unit tests that simulate key presses and streaming behavior.
 
-Note: The TUI initial release is available in v1.2.0. See `CHANGELOG.md` and `docs/releases/v1.2.0.md` for release details and `krnr_docs/TUI_MILESTONE.md` for the implementation checklist and testing notes.
+Note: See `docs/tui.md` and `CHANGELOG.md` for full interactive TUI usage, modes, keybindings, and release details.
 
 ## describe
 

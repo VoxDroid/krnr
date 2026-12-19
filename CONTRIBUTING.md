@@ -6,7 +6,6 @@ Contributions to **krnr** are welcome. All changes must preserve the zero-CGO Go
 
 - Go **1.25.5** or newer
 - Python 3 (for LCOV conversion via `scripts/cov2lcov.py`)
-- Optional: Blender 3.4+ (only when modifying `scripts/render_icon_blender.py`)
 - GPG signing configured for commits (`git commit -S`)
 
 ## Workflow

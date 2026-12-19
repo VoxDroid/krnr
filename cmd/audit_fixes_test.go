@@ -49,8 +49,10 @@ func TestAuditFixesCLI(t *testing.T) {
 	if _, err := execCLI(t, "", "install", "--system", "--dry-run"); err != nil {
 		t.Fatalf("install --system --dry-run: %v", err)
 	}
-	// Export with traversal name sanitizes default filename to export.db
-	_, _ = execCLI(t, "", "export", "set", "..", "--dst", "")
+	// Export with traversal name sanitizes default filename to export.db (and fails cleanly when set does not exist)
+	if _, err := execCLI(t, "", "export", "set", "..", "--dst", ""); err == nil {
+		t.Fatalf("expected error exporting non-existent traversal set name")
+	}
 }
 
 func TestDeleteGetByNameDBError(t *testing.T) {
@@ -81,4 +83,12 @@ func TestDeleteGetByNameDBError(t *testing.T) {
 	}
 	// Also test export filename sanitization with path traversal chars
 	_ = os.Remove(filepath.Join(tmp, "krnr.db"))
+}
+
+func TestWhoamiSetNoEmail(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("KRNR_HOME", tmp)
+	if out, err := execCLI(t, "", "whoami", "set", "-n", "SoloDev"); err != nil || strings.Contains(out, "<>") {
+		t.Fatalf("unexpected whoami set output without email: out=%q err=%v", out, err)
+	}
 }

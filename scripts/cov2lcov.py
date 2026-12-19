@@ -107,8 +107,8 @@ def write_lcov(
             out_lines.append(f"FN:{ln},{fn_name}")
         fnh = 0
         for _, fn_name, pct in fn_list:
-            hit = 1 if pct > 0.0 else 0
-            if pct == 100.0:
+            hit = 1 if pct == 100.0 else 0
+            if hit:
                 fnh += 1
             out_lines.append(f"FNDA:{hit},{fn_name}")
         fnf = len(fn_list)

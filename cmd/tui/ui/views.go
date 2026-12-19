@@ -22,6 +22,9 @@ func (a *App) View() string {
 	}
 	bodyH := maxInt(8, a.height-2-toastH)
 	body := a.renderBody(bodyH)
+	if a.mode != ModeBrowse && a.mode != ModeFilter {
+		body = lipgloss.Place(a.width, bodyH, lipgloss.Center, lipgloss.Center, body)
+	}
 	parts = append(parts, body, footer)
 	return strings.Join(parts, "\n")
 }
@@ -56,7 +59,7 @@ func (a *App) renderHeader() string {
 	badgeW := lipgloss.Width(badge)
 	rem := maxInt(10, a.width-badgeW)
 	info := fmt.Sprintf(" %s | %d sets | theme:%s ", version.Version, len(a.filtered), a.theme.Name)
-	title := a.theme.Header.Width(rem).MaxWidth(rem).Render(truncateRunes(info, rem))
+	title := a.theme.Header.Width(rem).MaxWidth(rem).Render(truncateRunes(info, maxInt(4, rem-2)))
 	return lipgloss.JoinHorizontal(lipgloss.Top, badge, title)
 }
 
@@ -189,7 +192,7 @@ func (a *App) renderEditor(bodyH int) string {
 			}
 		} else {
 			boxW := maxInt(12, innerW-2)
-			lines = append(lines, a.theme.Label.Render(f.label), st.Width(boxW).Render(truncateRunes(f.val+cursor, boxW-2)))
+			lines = append(lines, a.theme.Label.Render(f.label), st.Width(boxW).Render(truncateRunes(val+cursor, boxW-2)))
 		}
 	}
 	if a.editorErr != "" {
@@ -229,8 +232,10 @@ func (a *App) renderRun(bodyH int) string {
 	} else if a.runErr != "" {
 		state = a.theme.StatusErr.Render(truncateRunes("ERROR: "+a.runErr, maxInt(10, innerW/2)))
 	}
+	stateW := lipgloss.Width(state)
+	titleW := maxInt(8, innerW-stateW-2)
 	lines := []string{
-		a.theme.ModalTitle.Render(truncateRunes("CONSOLE: "+a.runName, maxInt(12, innerW-18))) + "  " + state,
+		a.theme.ModalTitle.Render(truncateRunes("CONSOLE: "+a.runName, titleW)) + "  " + state,
 	}
 	maxOut := maxInt(2, bodyH-8)
 	start := a.runScroll

@@ -36,3 +36,18 @@ func TestRunOutput(t *testing.T) {
 		t.Fatalf("CHA got %q", got)
 	}
 }
+
+func TestRunOutputStrictSGRAndUnmatchedESC(t *testing.T) {
+	// Non-SGR CSI ending in 'm' (xterm modifyOtherKeys) must be stripped
+	if got := RunOutput("\x1b[>4;2mhello"); got != "hello" {
+		t.Fatalf("expected modifyOtherKeys stripped, got %q", got)
+	}
+	// 2-byte/3-byte ESC sequences (RIS, charset switch) and lone ESC must be stripped
+	if got := RunOutput("\x1bc\x1b(0ok\x1b"); got != "ok" {
+		t.Fatalf("expected unmatched ESC stripped, got %q", got)
+	}
+	// Standalone C1 controls (NEL U+0085) must be stripped while valid SGR stays
+	if got := RunOutput("\x1b[32mgreen\x1b[0m\u0085"); got != "\x1b[32mgreen\x1b[0m" {
+		t.Fatalf("expected SGR preserved and C1 stripped, got %q", got)
+	}
+}

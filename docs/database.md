@@ -1,25 +1,26 @@
 # Database (SQLite)
 
-This project uses a single, embedded SQLite database to store global command sets and commands.
+`krnr` uses a single embedded SQLite database (`modernc.org/sqlite`, zero CGO) in WAL mode to store global command sets, commands, tags, and version history.
 
 ## Location
 
-- Windows: `C:\Users\<user>\.krnr\krnr.db`
+- Windows: `%USERPROFILE%\.krnr\krnr.db`
 - Linux/macOS: `~/.krnr/krnr.db`
 
-The path is resolved by `internal/config/paths.go`.
+The path is resolved by `internal/config/paths.go` and can be overridden with `KRNR_HOME` or `KRNR_DB`.
 
 ## Schema
 
 See `internal/db/schema.sql` for the canonical schema. Key tables:
 
-- `command_sets` — metadata about named workflows
+- `command_sets` — metadata about named workflows (name, description, author, timestamps)
 - `commands` — ordered commands within a command set
 - `tags` and `command_set_tags` — tagging support
+- `command_set_versions` — version history snapshots (`create`, `update`, `rollback`, `delete`)
 
 ## Migrations
 
-Migrations are applied at startup by `internal/db.ApplyMigrations` (the schema is embedded).
+Migrations are applied at startup by `internal/db.ApplyMigrations` (the schema is embedded via `go:embed`).
 
 To run tests that exercise DB creation and migrations:
 

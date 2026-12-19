@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "Running gofmt -w ."
+echo "Running gofmt -s -w ."
 gofmt -w .
 
 if command -v goimports >/dev/null 2>&1; then

@@ -42,7 +42,7 @@ func SanitizeName(name string) (string, bool) {
 	out := make([]rune, 0, len(runes))
 	changelog := false
 	for _, r := range runes {
-		// keep printable chars and spaces/tabs but remove control chars
+		// keep printable chars and spaces, removing tabs and other control chars
 		if unicode.IsControl(r) {
 			changelog = true
 			continue

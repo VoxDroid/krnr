@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // Environment variables supported by krnr.
@@ -23,8 +24,8 @@ var (
 // DataDir returns the directory used to store krnr data.
 // Precedence: KRNR_HOME env > default (~/.krnr).
 func DataDir() (string, error) {
-	if v := os.Getenv(EnvKRNRHome); v != "" {
-		return v, nil
+	if v := strings.TrimSpace(os.Getenv(EnvKRNRHome)); v != "" {
+		return filepath.Clean(v), nil
 	}
 	home, err := userHomeDir()
 	if err != nil {
@@ -51,8 +52,8 @@ func EnsureDataDir() (string, error) {
 // DBPath returns the full path to the SQLite database file.
 // Precedence: KRNR_DB env > DataDir/krnr.db.
 func DBPath() (string, error) {
-	if v := os.Getenv(EnvKRNRDB); v != "" {
-		return v, nil
+	if v := strings.TrimSpace(os.Getenv(EnvKRNRDB)); v != "" {
+		return filepath.Clean(v), nil
 	}
 	d, err := DataDir()
 	if err != nil {

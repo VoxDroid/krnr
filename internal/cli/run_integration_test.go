@@ -14,6 +14,7 @@ import (
 func TestRunIntegrationDryRun(t *testing.T) {
 	// Set HOME to tempdir so DB is isolated
 	tmp := t.TempDir()
+	t.Setenv("KRNR_HOME", tmp)
 	t.Setenv("HOME", tmp)
 	t.Setenv("USERPROFILE", tmp)
 

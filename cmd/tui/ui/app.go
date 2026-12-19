@@ -546,6 +546,7 @@ func (a *App) handleRunEvent(m runEventMsg) (tea.Model, tea.Cmd) {
 	if m.closed {
 		a.runActive = false
 		a.runHandle = nil
+		a.runScroll = maxInt(0, len(a.runLines)-maxInt(2, a.height-12))
 		return a, nil
 	}
 	if m.ev.Err != nil {
@@ -588,10 +589,14 @@ func (a *App) updateRun(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.runErr = "canceled by user"
 		return a, nil
 	case "enter":
-		if a.runHandle != nil {
-			_, _ = a.runHandle.WriteInput([]byte(a.runInput + "\n"))
-		}
+		line := a.runInput + "\n"
 		a.runInput = ""
+		if h := a.runHandle; h != nil {
+			return a, func() tea.Msg {
+				_, _ = h.WriteInput([]byte(line))
+				return nil
+			}
+		}
 	case "backspace":
 		r := []rune(a.runInput)
 		if len(r) > 0 {

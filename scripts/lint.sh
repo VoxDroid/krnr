@@ -114,14 +114,6 @@ if [ "$NEEDS_DOCKER" = true ]; then
     fi
     echo "Docker-based golangci-lint failed (exit $DOCK_RC)."
 
-    # If failure appears to be a Go toolchain mismatch or invalid GOTOOLCHAIN,
-    # try a retry without setting GOTOOLCHAIN (some images accept it, some don't).
-    contains_toolchain_error() {
-      case "$1" in
-        *"invalid GOTOOLCHAIN"*|*"failed to run 'go env'"*|*"requires go"*) return 0 ;;
-        *) return 1 ;;
-      esac
-    }
 
     if contains_toolchain_error "$DOCKER_OUT"; then
       echo "Docker run failed due to toolchain mismatch or invalid GOTOOLCHAIN; retrying without GOTOOLCHAIN..."
