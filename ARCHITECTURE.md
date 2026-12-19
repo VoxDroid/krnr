@@ -15,7 +15,7 @@ krnr preserves a zero-CGO Go 1.25.5 stack (`cobra`, `bubbletea`, `bubbles`, `lip
 
 ## 2. SQLite Data Model & Invariants
 
-All persistent state resides in `${KRNR_HOME}/krnr.db` (default OS user data directory, created with `0700` permissions):
+Persistent state resides in `${KRNR_HOME}` (default `~/.krnr`, created with `0700` permissions) across `krnr.db` (overridable via `KRNR_DB`) and optional `whoami.json`:
 
 - **`command_sets`**: Primary table (`id`, unique `name`, `description`, `author_name`, `author_email`, `created_at`, `last_run`).
 - **`commands`**: Ordered command lines (`id`, `command_set_id` FK, `position`, `command`).

@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/VoxDroid/krnr/internal/executor"
 	"github.com/VoxDroid/krnr/internal/registry"
 	interactive "github.com/VoxDroid/krnr/internal/utils"
 )
@@ -47,7 +48,7 @@ var editCmd = &cobra.Command{
 			var nextCmds []string
 			if cmd.Flags().Changed("command") {
 				for _, c := range cmdsFlags {
-					if t := strings.TrimSpace(c); t != "" {
+					if t := strings.TrimSpace(executor.Sanitize(c)); t != "" {
 						nextCmds = append(nextCmds, t)
 					}
 				}
@@ -61,7 +62,7 @@ var editCmd = &cobra.Command{
 					return err
 				}
 				for _, l := range strings.Split(edited, "\n") {
-					if t := strings.TrimSpace(l); t != "" {
+					if t := strings.TrimSpace(executor.Sanitize(l)); t != "" && !strings.HasPrefix(t, "#") {
 						nextCmds = append(nextCmds, t)
 					}
 				}

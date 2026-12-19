@@ -124,8 +124,8 @@ krnr follows a clean four-layer architecture separating CLI/TUI presentation fro
                                      v
 +-------------------------------------------------------------------------+
 |  Layer 3: Core Domain Services (100.0% Go + 100.00% LCOV Coverage)      |
-|  registry | executor | security | exporter | importer | install | user  |
-|  recorder | nameutil | config | version | release | tui/sanitize | utils|
+|  db | registry | executor | security | exporter | importer | install    |
+|  user | recorder | nameutil | config | version | release | sanitize     |
 +------------------------------------+------------------------------------+
                                      |
                                      v
@@ -150,8 +150,8 @@ python3 scripts/cov2lcov.py coverage.out coverage.lcov --min-pct 100.0
 # Static analysis
 go vet ./...
 
-# Re-render the 1024x1024 3D project icon in headless Blender
-blender --background --python scripts/render_icon_blender.py -- assets/logo/logo.png
+# Build with embedded version metadata
+make build
 ```
 
 ## Project Links

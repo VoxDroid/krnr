@@ -8,7 +8,7 @@ class Krnr < Formula
   depends_on "go" => :build
 
   def install
-    system "go", "build", *std_go_args(ldflags: "-s -w -X main.version=#{version}")
+    system "go", "build", *std_go_args(ldflags: "-s -w -X github.com/VoxDroid/krnr/internal/version.Version=v#{version}")
   end
 
   test do

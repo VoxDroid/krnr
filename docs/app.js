@@ -67,13 +67,15 @@
 
   // 3. Interactive Command & Parameter Lab (mirrors internal/security/security.go CheckAllowed)
   const DANGEROUS_PATTERNS = [
-    { re: /\brm\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\s+\/(?:\s|$|\*)/i, reason: "recursive root deletion (rm -rf /)" },
-    { re: /\brm\s+-[a-zA-Z]*f[a-zA-Z]*r[a-zA-Z]*\s+\/(?:\s|$|\*)/i, reason: "recursive root deletion (rm -fr /)" },
+    { re: /\brm\s+((-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)|(-[a-z]*r\s+-[a-z]*f|-[a-z]*f\s+-[a-z]*r)|(--recursive\s+--force|--force\s+--recursive))\s+(\/|~|\$HOME)/i, reason: "recursive root/home deletion (rm -rf)" },
     { re: /\bmkfs(\.[a-z0-9]+)?\b/i, reason: "filesystem formatting (mkfs)" },
-    { re: /\bdd\b[^\n]*\bof=\/dev\/(sd|nvme|hd|vd|disk)/i, reason: "raw block device overwrite (dd)" },
-    { re: /:\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:/, reason: "fork bomb detected" },
-    { re: /\b(shutdown|reboot|poweroff|halt)\b/i, reason: "host power-state command" },
-    { re: /\b(curl|wget)\b[^\n]*\|\s*(sh|bash|zsh)\b/i, reason: "pipe-to-shell remote execution" }
+    { re: /\bdd\b[^;&|]*\bif=/i, reason: "raw block device write (dd if=...)" },
+    { re: /:\(\)\s*\{/, reason: "fork bomb detected" },
+    { re: /\bapt-get\s+remove\s+/i, reason: "package manager bulk removal (apt-get remove)" },
+    { re: /\byum\s+remove\s+/i, reason: "package manager bulk removal (yum remove)" },
+    { re: /\bwipefs\b/i, reason: "filesystem signature wipe (wipefs)" },
+    { re: /\bchmod\s+-R\s+0?777\s+\//i, reason: "world-writable root permissions (chmod -R 777 /)" },
+    { re: /\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?((\/[a-z0-9\/_-]+\/)?(env\s+)?(sh|bash|zsh))\b/i, reason: "pipe-to-shell remote execution" }
   ];
 
   function checkAllowed(cmd) {
@@ -213,6 +215,11 @@
     });
     lines.push(blockedCount > 0 ? `Safety gate: BLOCKED (${blockedCount} step(s) halted)` : "Safety gate: SAFE");
     simOut.textContent = lines.join("\n");
+    const badgeEl = document.getElementById("labStatusBadge");
+    if (badgeEl) {
+      badgeEl.textContent = blockedCount > 0 ? "BLOCKED" : "SAFE";
+      badgeEl.style.color = blockedCount > 0 ? "var(--danger)" : "var(--ok)";
+    }
   }
 
   if (presetEl) {
@@ -327,12 +334,13 @@
       if (!q) return true;
       return (item.cmd + " " + item.desc + " " + item.ex + " " + item.cat).toLowerCase().includes(q);
     });
+    const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     cliBody.innerHTML = filtered.map((item) => `
       <tr>
-        <td class="cmd-pill"><code>${item.cmd.replace(/</g, "&lt;")}</code></td>
-        <td><span class="cat-badge">${item.cat}</span></td>
-        <td>${item.desc.replace(/</g, "&lt;")}</td>
-        <td><code>${item.ex.replace(/</g, "&lt;")}</code></td>
+        <td class="cmd-pill"><code>${esc(item.cmd)}</code></td>
+        <td><span class="cat-badge">${esc(item.cat)}</span></td>
+        <td>${esc(item.desc)}</td>
+        <td><code>${esc(item.ex)}</code></td>
       </tr>
     `).join("") || '<tr><td colspan="4">No matching commands found.</td></tr>';
   }

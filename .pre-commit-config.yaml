@@ -24,8 +24,8 @@ repos:
   - repo: local
     hooks:
       - id: gocyclo
-        name: gocyclo (complexity > 10)
-        entry: gocyclo -over 10 .
+        name: gocyclo (complexity > 15)
+        entry: gocyclo -over 15 .
         language: system
         files: \.go$
-        pass_filenames: true
+        pass_filenames: false

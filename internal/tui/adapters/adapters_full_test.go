@@ -228,7 +228,7 @@ func TestExecutorAdapterExtraBranches(t *testing.T) {
 	long := "\x1b" + strings.Repeat("a", 1200)
 	{
 		got := trailingIncompleteEscape(long)
-		requireTrue(t, !(len(got) != 1024), "check failed")
+		requireTrue(t, got == "", "oversized incomplete escape should be dropped")
 	}
 }
 
@@ -257,5 +257,25 @@ func requireTrue(t *testing.T, cond bool, ctx string) {
 	t.Helper()
 	if !cond {
 		t.Fatalf("assertion failed: %s", ctx)
+	}
+}
+
+type blockUntilCancelRunner struct{ started chan struct{} }
+
+func (b *blockUntilCancelRunner) Execute(ctx context.Context, _ string, _ string, _ io.Reader, _ io.Writer, _ io.Writer) error {
+	close(b.started)
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestExecutorAdapterContextCancel(t *testing.T) {
+	started := make(chan struct{})
+	ea := NewExecutorAdapter(&blockUntilCancelRunner{started: started})
+	ctx, cancel := context.WithCancel(context.Background())
+	rh, err := ea.Run(ctx, "cancel-test", []string{"sleep"})
+	requireNoErr(t, err, "Run")
+	<-started
+	cancel()
+	for range rh.Events() {
 	}
 }

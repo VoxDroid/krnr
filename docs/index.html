@@ -110,6 +110,7 @@
                 <option value="snapshot">db-snapshot (ops, sqlite)</option>
                 <option value="verify">ci-verify (go, ci)</option>
                 <option value="release">release-cut (release)</option>
+                <option value="danger">cleanup-danger (safety gate demo)</option>
               </select>
             </div>
             <div id="labParamsContainer"></div>
@@ -128,6 +129,8 @@
               <label><input type="checkbox" id="flagConfirm"> --confirm</label>
               <label><input type="checkbox" id="flagVerbose"> --verbose</label>
               <label><input type="checkbox" id="flagStderr"> --show-stderr</label>
+              <label><input type="checkbox" id="flagSuppress"> --suppress-command</label>
+              <label><input type="checkbox" id="flagForce"> --force</label>
             </div>
           </div>
           <div class="card">
@@ -154,15 +157,15 @@
         </div>
 
         <div class="tab-bar" role="tablist" aria-label="TUI views">
-          <button class="tab-btn active" type="button" role="tab" aria-selected="true" tabindex="0" data-shot="workbench">Split Workbench</button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="editor">Atomic Editor</button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="runner">Live Runner</button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="versions">Version History</button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="tuigif">Animated TUI GIF</button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="cligif">Animated CLI GIF</button>
+          <button class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="tuiShotPanel" tabindex="0" data-shot="workbench">Split Workbench</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tuiShotPanel" tabindex="-1" data-shot="editor">Atomic Editor</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tuiShotPanel" tabindex="-1" data-shot="runner">Live Runner</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tuiShotPanel" tabindex="-1" data-shot="versions">Version History</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tuiShotPanel" tabindex="-1" data-shot="tuigif">Animated TUI GIF</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tuiShotPanel" tabindex="-1" data-shot="cligif">Animated CLI GIF</button>
         </div>
 
-        <div class="shot-frame">
+        <div id="tuiShotPanel" class="shot-frame" role="tabpanel" aria-live="polite">
           <img id="tuiShotImg" src="assets/screenshots/tui-workbench.png" alt="krnr v2.0.0 TUI Workbench">
           <div id="tuiShotCaption" class="shot-caption">
             Two-pane Carbon Amber workbench: searchable command sets with #tag badges on the left, full metadata and numbered pipeline inspector on the right.
@@ -200,8 +203,8 @@
           <p>Search all 23 runnable Cobra commands, flags, and examples. Every command shares the same SQLite WAL registry and security guardrails as the TUI.</p>
         </div>
         <div class="cli-controls">
-          <input id="cliSearch" class="input" type="search" placeholder="Filter commands, flags, or categories (e.g. rollback, tag, --dry-run)...">
-          <select id="cliCategory" style="max-width: 220px;">
+          <input id="cliSearch" class="input" type="search" aria-label="Filter CLI commands" placeholder="Filter commands, flags, or categories (e.g. rollback, tag, --dry-run)...">
+          <select id="cliCategory" aria-label="Filter CLI category" style="max-width: 220px;">
             <option value="all">All Categories</option>
             <option value="authoring">Authoring</option>
             <option value="execution">Execution &amp; TUI</option>
@@ -242,7 +245,7 @@ krnr status</pre>
           </div>
           <div class="card">
             <h3>2. Configure Author &amp; Custom Data Directory</h3>
-            <p>By default, krnr stores <code>krnr.db</code> and <code>whoami.json</code> under your OS user data directory with <code>0700</code> permissions.</p>
+            <p>By default, krnr stores <code>krnr.db</code> and <code>whoami.json</code> in <code>~/.krnr</code> with <code>0700</code> permissions (override via <code>KRNR_HOME</code> or <code>KRNR_DB</code>).</p>
             <pre class="code-block"># Store default author metadata for version snapshots
 krnr whoami set -n "Your Name" -e "you@example.com"
 
@@ -285,8 +288,8 @@ krnr import db krnr-backup.db --overwrite</pre>
             <rect x="0" y="0" width="1040" height="420" rx="10" fill="#0d1117"/>
             <!-- Layer 1 -->
             <rect x="24" y="24" width="992" height="74" rx="10" fill="#161c28" stroke="#f59e0b" stroke-width="2"/>
-            <text x="44" y="52" fill="var(--accent)" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">LAYER 1 — PRESENTATION &amp; ENTRYPOINTS</text>
-            <text x="44" y="78" fill="var(--text)" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">main.go  |  cmd/ (23 Cobra CLI Commands)  |  cmd/tui/ui/ (10-Mode Finite-State Bubble Tea + Lip Gloss Workbench)</text>
+            <text x="44" y="52" fill="#f59e0b" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">LAYER 1 — PRESENTATION &amp; ENTRYPOINTS</text>
+            <text x="44" y="78" fill="#e6edf3" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">main.go  |  cmd/ (23 Cobra CLI Commands)  |  cmd/tui/ui/ (10-Mode Finite-State Bubble Tea + Lip Gloss Workbench)</text>
 
             <!-- Arrow 1 -->
             <line x1="520" y1="98" x2="520" y2="124" stroke="#f59e0b" stroke-width="2"/>
@@ -294,8 +297,8 @@ krnr import db krnr-backup.db --overwrite</pre>
 
             <!-- Layer 2 -->
             <rect x="24" y="130" width="992" height="74" rx="10" fill="#161c28" stroke="#3b4556" stroke-width="2"/>
-            <text x="44" y="158" fill="var(--accent)" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">LAYER 2 — FRAMEWORK-AGNOSTIC APPLICATION MODEL &amp; ADAPTERS</text>
-            <text x="44" y="184" fill="var(--text)" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">internal/tui/model (UIModel + Mutex Serialization)  |  internal/tui/adapters (Registry, Streaming Executor, IE, Installer)</text>
+            <text x="44" y="158" fill="#f59e0b" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">LAYER 2 — FRAMEWORK-AGNOSTIC APPLICATION MODEL &amp; ADAPTERS</text>
+            <text x="44" y="184" fill="#e6edf3" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">internal/tui/model (UIModel + Mutex Serialization)  |  internal/tui/adapters (Registry, Streaming Executor, IE, Installer)</text>
 
             <!-- Arrow 2 -->
             <line x1="520" y1="204" x2="520" y2="230" stroke="#f59e0b" stroke-width="2"/>
@@ -303,8 +306,8 @@ krnr import db krnr-backup.db --overwrite</pre>
 
             <!-- Layer 3 -->
             <rect x="24" y="236" width="992" height="74" rx="10" fill="#161c28" stroke="#3b4556" stroke-width="2"/>
-            <text x="44" y="264" fill="var(--accent)" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">LAYER 3 — CORE DOMAIN SERVICES (100.0% STATEMENT COVERAGE)</text>
-            <text x="44" y="290" fill="var(--text)" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">registry (CRUD+Versions+Tags)  |  executor + security  |  exporter + importer  |  install  |  recorder  |  sanitize  |  user</text>
+            <text x="44" y="264" fill="#f59e0b" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">LAYER 3 — CORE DOMAIN SERVICES (100.0% STATEMENT COVERAGE)</text>
+            <text x="44" y="290" fill="#e6edf3" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">registry (CRUD+Versions+Tags)  |  executor + security  |  exporter + importer  |  install  |  recorder  |  sanitize  |  user</text>
 
             <!-- Arrow 3 -->
             <line x1="520" y1="310" x2="520" y2="336" stroke="#f59e0b" stroke-width="2"/>
@@ -356,10 +359,11 @@ go vet ./...
 go build -o krnr .</pre>
           </div>
           <div class="card">
-            <h3>Reproducible Assets &amp; Signed Releases</h3>
-            <p>The 3D project icon is generated reproducibly via headless Blender Cycles, and releases publish SHA-256 checksums for Linux, macOS, and Windows.</p>
-            <pre class="code-block"># Re-render the 1024x1024 3D icon in Blender headless
-blender --background --python scripts/render_icon_blender.py -- assets/logo/logo.png
+            <h3>2D Vector Assets &amp; Signed Releases</h3>
+            <p>The flat 2D outlined vector icon lives in <code>assets/logo/logo.svg</code>, and releases publish SHA-256 checksums for Linux, macOS, and Windows.</p>
+            <pre class="code-block"># Build release binary with version metadata
+make build
+make lint
 
 # GPG-signed commit &amp; tag workflow
 git commit -S -m "feat: ..."

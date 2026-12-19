@@ -20,12 +20,16 @@ var (
 	stringSeqRe = regexp.MustCompile(`(?:\x1b[PX^_]|[\x90\x98\x9e\x9f])[\s\S]*?(?:\x1b\\|\x9c)`)
 	// Matches ECMA-48 7-bit and 8-bit CSI sequences.
 	csiRe = regexp.MustCompile(`(?:\x1b\[|\x9b)[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]`)
-	// Strips raw C0/DEL control bytes other than newline (\n) and tab (\t).
-	ctrlRe = regexp.MustCompile(`[\x00-\x08\x0b-\x0c\x0e-\x1a\x1c-\x1f\x7f]`)
+	// Strict 7-bit SGR sequence (only digits, ';', ':' parameters).
+	sgrOnlyRe = regexp.MustCompile(`^\x1b\[[0-9;:]*m$`)
+	// Strips any remaining non-SGR ESC sequences (2/3-byte Fe/Fp/Fs/nF, unterminated OSC/DCS, lone ESC).
+	escAnyRe = regexp.MustCompile(`\x1b(?:\[[0-9;:]*m|[\x20-\x2f]*[\x30-\x7e])|\x1b`)
+	// Strips raw C0/DEL and standalone C1 control bytes other than newline (\n) and tab (\t).
+	ctrlRe = regexp.MustCompile(`[\x00-\x08\x0b-\x0c\x0e-\x1a\x1c-\x1f\x7f\x80-\x9f]`)
 )
 
 // RunOutput removes non-SGR control sequences (OSC, DCS/APC/PM/SOS, non-SGR CSI,
-// and raw C0/DEL control bytes) while preserving SGR ("m") color sequences.
+// unmatched ESC, and raw C0/C1/DEL control bytes) while preserving strict SGR ("m") color sequences.
 // Cursor-positioning sequences (CUF "C" and CHA "G") are replaced with bounded
 // spaces so side-by-side output remains readable in the TUI.
 func RunOutput(in string) string {
@@ -34,16 +38,21 @@ func RunOutput(in string) string {
 	out = stringSeqRe.ReplaceAllString(out, "")
 	out = oscRe.ReplaceAllString(out, "")
 	out = csiRe.ReplaceAllStringFunc(out, replaceCsi)
+	out = escAnyRe.ReplaceAllStringFunc(out, keepStrictSGR)
 	return ctrlRe.ReplaceAllString(out, "")
+}
+
+func keepStrictSGR(s string) string {
+	if sgrOnlyRe.MatchString(s) {
+		return s
+	}
+	return ""
 }
 
 func replaceCsi(s string) string {
 	switch s[len(s)-1] {
 	case 'm':
-		if strings.HasPrefix(s, "\x1b[") {
-			return s
-		}
-		return ""
+		return keepStrictSGR(s)
 	case 'C':
 		n := csiParam(s, 1)
 		if n > maxCursorSpaces {

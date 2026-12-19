@@ -37,8 +37,8 @@ var rootCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.PersistentFlags().Bool("whoami", false, "Show project author handle")
-	_ = rootCmd.PersistentFlags().MarkHidden("whoami")
+	rootCmd.Flags().Bool("whoami", false, "Show project author handle")
+	_ = rootCmd.Flags().MarkHidden("whoami")
 }
 
 // Execute runs the root Cobra command.

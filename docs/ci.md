@@ -1,36 +1,33 @@
-# CI and Linting
+# CI and Quality Gates
 
-This document explains CI conventions and how the repository handles linting on
-various environments.
+This document describes the automated CI checks and local quality tools for `krnr`.
 
-## Linting
+## GitHub Actions CI (`.github/workflows/ci.yml`)
 
-We use `golangci-lint` (v2.8.0) for static analysis. Because `golangci-lint` binaries can
-be built against a different Go toolchain and produce `export-data` errors (e.g.
-"unsupported version" or "could not load export data"), the repository provides
-a resilient `scripts/lint.sh` script that:
+Every push and pull request targeting `main` runs two workflow jobs:
 
-- Attempts to run a locally-installed `golangci-lint` first.
-- If missing, or if the local invocation fails with an export-data incompatibility,
-  it attempts a Docker-based fallback using the official `golangci/golangci-lint`
-  image.
-- If Docker isn't available, the script prints actionable guidance on how to fix
-  the environment and exits appropriately.
+1. **Go 1.25.5 (Race + 100% LCOV + Report Card)** on `ubuntu-latest`:
+   - `gofmt -s -l .` — enforces canonical formatting with `-s` simplifications.
+   - `go vet ./...` — runs static analysis across all packages.
+   - `gocyclo -over 15 .` — enforces cyclomatic complexity <= 15 on every function.
+   - `go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...` — runs the full test suite with the race detector enabled.
+   - `go tool cover -func=coverage.out` — enforces **100.0%** statement coverage across all packages.
+   - `python3 scripts/cov2lcov.py coverage.out coverage.lcov --min-pct 100.0` — enforces **100.00%** line, branch, region, and function LCOV coverage and uploads `coverage-lcov` as a build artifact.
 
-The CI workflow runs the formatter and the linter on Unix runners and uses the
-Docker fallback in environments where the local linter is unavailable or
-incompatible.
+2. **Build & Test Matrix** on `ubuntu-latest`, `macos-latest`, and `windows-latest`:
+   - Runs `go vet ./...`.
+   - Builds a zero-CGO binary (`CGO_ENABLED=0 go build -trimpath`).
+   - Runs `go test -count=1 ./...`.
 
-## Cyclomatic complexity (gocyclo)
+## Local Linting & Formatting
 
-We run `gocyclo` as part of `golangci-lint` to keep cyclomatic complexity in
-check. The project warns on functions with cyclomatic complexity > 15 and
-maintainers should aim to keep functions small and testable.
+Use the `Makefile` targets to run the same checks locally:
 
-- If `gocyclo` flags a function (e.g., `gocyclo` reports complexity > 15), prefer
-  extracting helper functions and adding focused unit tests, rather than writing
-  long monolithic functions. Recent work reduced complexity for several functions
-  (`internal/install.Uninstall`, `internal/install.addToPath`,
-  `internal/install.GetStatus`, `internal/recorder.RecordCommands`, and
-  `internal/importer.ImportCommandSet`).
-- To run locally: `golangci-lint run --enable gocyclo` (or `./scripts/lint.sh`).
+```bash
+make fmt        # gofmt -s -w .
+make lint       # gofmt -s check, go vet, gocyclo -over 15
+make test       # go test -race -count=1 ./...
+make coverage   # race-enabled tests + 100.00% LCOV gate
+```
+
+For optional `golangci-lint` runs, `scripts/lint.sh` attempts a local `golangci-lint` binary first and falls back to Docker if a Go export-data mismatch is encountered.

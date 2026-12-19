@@ -27,8 +27,8 @@ func TestRecordCommands(t *testing.T) {
 		t.Fatalf("sentinel got (%v, %v)", cmds, err)
 	}
 
-	// Stop markers: 0x1A, ^Z, ^z
-	for _, input := range []string{"echo 1\x1Aignored", "echo 1^Zignored", "echo 1^zignored"} {
+	// Stop markers: 0x1A anywhere, standalone ^Z / ^z line
+	for _, input := range []string{"echo 1\x1Aignored", "echo 1\n^Z\necho 2", "echo 1\n ^z \necho 2"} {
 		cmds, err = RecordCommands(strings.NewReader(input))
 		if err != nil || len(cmds) != 1 || cmds[0] != "echo 1" {
 			t.Fatalf("stop marker %q got (%v, %v)", input, cmds, err)
@@ -54,5 +54,12 @@ func TestSaveRecorded(t *testing.T) {
 	id, err := SaveRecorded(repo, "rec-set", &desc, []string{"echo hi"})
 	if err != nil || id <= 0 {
 		t.Fatalf("SaveRecorded = (%d, %v)", id, err)
+	}
+}
+
+func TestRecordCommandsInlineCaretZ(t *testing.T) {
+	cmds, err := RecordCommands(strings.NewReader("grep '^z' file.txt\n"))
+	if err != nil || len(cmds) != 1 || cmds[0] != "grep '^z' file.txt" {
+		t.Fatalf("inline ^z got (%v, %v)", cmds, err)
 	}
 }

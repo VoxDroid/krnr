@@ -41,11 +41,8 @@ func truncateAtStop(s string) (string, bool) {
 	if idx := strings.IndexByte(s, 0x1A); idx >= 0 {
 		return s[:idx], true
 	}
-	if idx := strings.Index(s, "^Z"); idx >= 0 {
-		return s[:idx], true
-	}
-	if idx := strings.Index(s, "^z"); idx >= 0 {
-		return s[:idx], true
+	if strings.EqualFold(strings.TrimSpace(s), "^z") {
+		return "", true
 	}
 	return s, false
 }
