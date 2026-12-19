@@ -1,40 +1,72 @@
-// Package cmd provides the CLI commands for krnr.
+// Package cmd implements the Cobra CLI commands for krnr.
 package cmd
 
 import (
+	"bufio"
+	"database/sql"
 	"fmt"
+	"io"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/VoxDroid/krnr/internal/db"
+	"github.com/VoxDroid/krnr/internal/registry"
+)
+
+var (
+	initDBFunc = db.InitDB
+	stdinSrc   io.Reader = os.Stdin
+	stdoutDst  io.Writer = os.Stdout
+	stderrDst  io.Writer = os.Stderr
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "krnr",
-	Short: "krnr is a global, SQLite-backed command runner",
-	Long:  "krnr provides a global registry of named terminal workflows",
-	PersistentPreRun: func(cmd *cobra.Command, _ []string) {
-		// Easter egg flag: --whoami
-		who, _ := cmd.Flags().GetBool("whoami")
-		if who {
-			fmt.Println("Hello there, you found something interesting, isn't it?")
-			fmt.Println("I'm @VoxDroid — https://github.com/VoxDroid")
-			os.Exit(0)
+	Use:          "krnr",
+	SilenceUsage: true,
+	Short: "krnr — local-first command set registry, runner, and TUI workbench",
+	Long:  "krnr saves, tags, versions, parameterizes, and executes reusable shell command sets backed by SQLite.",
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		if who, _ := cmd.Flags().GetBool("whoami"); who {
+			_, _ = fmt.Fprintln(stdoutDst, "VoxDroid")
+			return nil
 		}
-	},
-	Run: func(_ *cobra.Command, _ []string) {
-		fmt.Println("krnr: run 'krnr --help' to see available commands")
+		return cmd.Help()
 	},
 }
 
 func init() {
-	// hidden easter-egg flag
-	rootCmd.PersistentFlags().Bool("whoami", false, "Easter egg: show author handle")
+	rootCmd.PersistentFlags().Bool("whoami", false, "Show project author handle")
 	_ = rootCmd.PersistentFlags().MarkHidden("whoami")
 }
 
-// Execute executes the root command
-func Execute() {
-	if err := rootCmd.Execute(); err != nil {
-		os.Exit(1)
+// Execute runs the root Cobra command.
+func Execute() error {
+	return rootCmd.Execute()
+}
+
+func withRepo(fn func(conn *sql.DB, repo *registry.Repository) error) error {
+	conn, err := initDBFunc()
+	if err != nil {
+		return err
 	}
+	defer func() { _ = conn.Close() }()
+	return fn(conn, registry.NewRepository(conn))
+}
+
+func confirmPrompt(prompt string) bool {
+	_, _ = fmt.Fprintf(stdoutDst, "%s [y/N]: ", prompt)
+	r := bufio.NewReader(stdinSrc)
+	line, _ := r.ReadString('\n')
+	ans := strings.ToLower(strings.TrimSpace(line))
+	return ans == "y" || ans == "yes"
+}
+
+func strPtr(s string) *string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil
+	}
+	return &s
 }

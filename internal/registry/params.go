@@ -3,6 +3,7 @@ package registry
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -23,31 +24,23 @@ func FindParams(s string) []string {
 }
 
 // ApplyParams replaces parameter placeholders in s using values from params.
-// If a parameter is missing, an error is returned listing missing keys.
+// If any parameters are missing, an error listing them in sorted order is returned.
 func ApplyParams(s string, params map[string]string) (string, error) {
-	missing := []string{}
+	missingSet := map[string]bool{}
 	result := paramRe.ReplaceAllStringFunc(s, func(match string) string {
-		sub := paramRe.FindStringSubmatch(match)
-		if len(sub) < 2 {
-			return match
-		}
-		name := sub[1]
+		name := paramRe.FindStringSubmatch(match)[1]
 		if v, ok := params[name]; ok {
 			return v
 		}
-		missing = append(missing, name)
+		missingSet[name] = true
 		return match
 	})
-	if len(missing) > 0 {
-		// dedupe
-		uniq := map[string]bool{}
-		for _, m := range missing {
-			uniq[m] = true
-		}
-		keys := []string{}
-		for k := range uniq {
+	if len(missingSet) > 0 {
+		keys := make([]string, 0, len(missingSet))
+		for k := range missingSet {
 			keys = append(keys, k)
 		}
+		sort.Strings(keys)
 		return result, fmt.Errorf("missing parameters: %s", strings.Join(keys, ", "))
 	}
 	return result, nil

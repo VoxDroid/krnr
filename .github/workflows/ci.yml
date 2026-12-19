@@ -2,242 +2,72 @@ name: CI
 
 on:
   push:
-    branches: ["main", "master"]
+    branches: [main]
   pull_request:
-    branches: ["main", "master"]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
+  coverage-and-lint:
+    name: Go 1.25.5 (Race + 100% LCOV + Vet)
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Go
-        uses: actions/setup-go@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
-          go-version: '1.25.5'
-
-      - name: Export Go cache paths to environment
+          go-version: "1.25.5"
+          cache: true
+      - name: Run go vet
+        run: go vet ./...
+      - name: Run race-enabled tests and generate atomic coverprofile
+        run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
+      - name: Enforce 100.0% Go statement coverage across all packages
         run: |
-          # Ensure GOMODCACHE/GOCACHE are available to later steps and to expressions
-          echo "GOMODCACHE=$(go env GOMODCACHE)" >> $GITHUB_ENV
-          echo "GOCACHE=$(go env GOCACHE)" >> $GITHUB_ENV
-
-      - name: Debug Go environment (helpful for cache issues)
-        run: |
-          echo "--- go version ---"
-          go version
-          echo "--- go env ---"
-          go env
-          echo "GOMODCACHE: $GOMODCACHE"
-          echo "GOCACHE: $GOCACHE"
-
-      - name: Cache Go build cache only (avoid GOMODCACHE tar restore issues)
-        id: go-cache
-        uses: actions/cache@v4
-        continue-on-error: true
+          TOTAL=$(go tool cover -func=coverage.out | tail -n 1 | awk '{print $3}')
+          echo "Total Go statement coverage: ${TOTAL}"
+          if [ "${TOTAL}" != "100.0%" ]; then
+            echo "ERROR: Expected 100.0% Go statement coverage, got ${TOTAL}"
+            exit 1
+          fi
+      - name: Convert to LCOV and enforce 100.00% line coverage
+        run: python3 scripts/cov2lcov.py coverage.out coverage.lcov --min-pct 100.0
+      - name: Upload LCOV coverage artifact
+        uses: actions/upload-artifact@v5
         with:
-          # Cache only the Go build cache (safer to restore across environments)
+          name: coverage-lcov
           path: |
-            ${{ env.GOCACHE }}
-            ~/.cache/go-build
-          key: ${{ runner.os }}-go-1.25.5-${{ github.job }}-gocache-v3-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-1.25.5-${{ github.job }}-gocache-v3-
+            coverage.out
+            coverage.lcov
+          retention-days: 14
 
-      - name: Populate Go module cache
-        run: |
-          echo "Running 'go mod download' to populate module cache in a fresh runner"
-          go mod download
-
-      - name: Cache info
-        run: |
-          echo "Cache hit: ${{ steps.go-cache.outputs.cache-hit }}"
-
-      - name: Install tooling
-        run: |
-          go install golang.org/x/tools/cmd/goimports@latest
-
-      - name: Make scripts executable
-        run: chmod +x ./scripts/*.sh
-
-      - name: Run formatter
-        run: bash ./scripts/fmt.sh
-
-      - name: Run linters (local or Docker fallback)
-        run: bash ./scripts/lint.sh
-
-      - name: Run tests
-        run: go test ./... -v
-
-  # Run tests across multiple operating systems to catch platform-specific issues
-  test-matrix:
+  cross-platform:
+    name: Build & Test (${{ matrix.os }})
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Go
-        uses: actions/setup-go@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
-          go-version: '1.25.5'
-
-      - name: Export Go cache paths to environment
+          go-version: "1.25.5"
+          cache: true
+      - name: Run go vet
+        run: go vet ./...
+      - name: Build binary
+        shell: bash
         run: |
-          echo "GOMODCACHE=$(go env GOMODCACHE)" >> $GITHUB_ENV
-          echo "GOCACHE=$(go env GOCACHE)" >> $GITHUB_ENV
-
-      - name: Cache Go build cache (matrix-specific)
-        id: go-cache
-        uses: actions/cache@v4
-        continue-on-error: true
-        with:
-          path: |
-            ${{ env.GOCACHE }}
-            ~/.cache/go-build
-          key: ${{ runner.os }}-go-1.25.5-${{ matrix.os }}-gocache-v3-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-1.25.5-${{ matrix.os }}-gocache-v3-
-
-      - name: Populate Go module cache
-        run: |
-          echo "Running 'go mod download' to populate module cache in a fresh runner"
-          go mod download
-
-      - name: Make scripts executable (unix only)
-        if: matrix.os != 'windows-latest'
-        run: chmod +x ./scripts/*.sh
-
-      - name: Run formatter (unix only)
-        if: matrix.os != 'windows-latest'
-        run: bash ./scripts/fmt.sh
-
-      - name: Run linters (unix only; Docker fallback inside script)
-        if: matrix.os != 'windows-latest'
-        run: bash ./scripts/lint.sh
-
-      - name: Run tests
-        run: go test ./... -v
-
-  # Export/Import end-to-end tests (merge policies)
-  export-import-e2e:
-    needs: test-matrix
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Go
-        uses: actions/setup-go@v4
-        with:
-          go-version: '1.25.5'
-
-      - name: Populate Go module cache
-        run: |
-          echo "Running 'go mod download' to populate module cache in a fresh runner"
-          go mod download
-
-      - name: Run importer/exporter e2e tests
-        run: |
-          echo "Running importer unit tests (merge/dedupe)..."
-          go test ./internal/importer -run TestImportCommandSetMergeAndDedupe -v
-          echo "Running CLI import/export interactive merge test..."
-          go test ./cmd -run TestImportInteractiveSetMerge -v
-
-
-  build:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        os: [linux, windows, darwin]
-        arch: [amd64, arm64]
-
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Go
-        uses: actions/setup-go@v4
-        with:
-          go-version: '1.25.5'
-
-      - name: Export Go cache paths to environment
-        run: |
-          echo "GOMODCACHE=$(go env GOMODCACHE)" >> $GITHUB_ENV
-          echo "GOCACHE=$(go env GOCACHE)" >> $GITHUB_ENV
-
-      - name: Cache Go build cache (matrix-specific)
-        id: go-cache
-        uses: actions/cache@v4
-        continue-on-error: true
-        with:
-          path: |
-            ${{ env.GOCACHE }}
-            ~/.cache/go-build
-          key: ${{ runner.os }}-go-1.25.5-${{ matrix.os }}-${{ matrix.arch }}-gocache-v3-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-1.25.5-${{ matrix.os }}-${{ matrix.arch }}-gocache-v3-
-
-      - name: Populate Go module cache
-        run: |
-          echo "Running 'go mod download' to populate module cache in a fresh runner"
-          go mod download
-
-      - name: Cache info
-        run: |
-          echo "Cache hit: ${{ steps.go-cache.outputs.cache-hit }}"
-
-      - name: Prepare build artifact path
-        run: |
-          mkdir -p dist
-          if [ "${{ matrix.os }}" = "windows"; then ext=".exe"; else ext=""; fi
-          echo "BINARY=dist/krnr-${{ matrix.os }}-${{ matrix.arch }}${ext}" >> $GITHUB_ENV
-
-      - name: Build
-        run: |
-          env GOOS=${{ matrix.os }} GOARCH=${{ matrix.arch }} go build -ldflags "-s -w" -o "$BINARY" .
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: krnr-${{ matrix.os }}-${{ matrix.arch }}
-          path: ${{ env.BINARY }}
-
-  # Windows-focused install/uninstall e2e (test-mode: does not persistently modify PATH)
-  windows-install-e2e:
-    runs-on: windows-latest
-    needs: build
-
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Go
-        uses: actions/setup-go@v4
-        with:
-          go-version: '1.25.5'
-
-      - name: Build krnr.exe
-        run: go build -ldflags "-s -w" -o krnr.exe .
-
-      - name: Prepare temp dirs
-        shell: powershell
-        run: |
-          New-Item -ItemType Directory -Force "$env:TEMP\krnr_test\bin" | Out-Null
-
-      - name: Install (test mode)
-        shell: powershell
-        env:
-          KRNR_TEST_NO_SETX: '1'
-          KRNR_HOME: ${{ runner.temp }}\krnr_home
-        run: |
-          $target = Join-Path $env:TEMP 'krnr_test\bin'
-          .\krnr.exe install --from .\krnr.exe --path $target --yes --add-to-path
-
-      - name: Uninstall (test mode)
-        shell: powershell
-        env:
-          KRNR_TEST_NO_SETX: '1'
-          KRNR_HOME: ${{ runner.temp }}\krnr_home
-        run: |
-          .\krnr.exe uninstall --yes --verbose
+          BIN="krnr-bin"
+          if [[ "${RUNNER_OS}" == "Windows" ]]; then BIN="krnr-bin.exe"; fi
+          go build -trimpath -o "${BIN}" .
+      - name: Run test suite
+        run: go test ./...

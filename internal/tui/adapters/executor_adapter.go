@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/VoxDroid/krnr/internal/executor"
 	"github.com/VoxDroid/krnr/internal/tui/sanitize"
@@ -35,17 +36,31 @@ type fdReader struct {
 func (f *fdReader) Read(p []byte) (int, error) { return f.r.Read(p) }
 func (f *fdReader) Fd() uintptr                { return f.fd }
 
+func sendEvent(ctx context.Context, rchan chan<- RunEvent, ev RunEvent) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	select {
+	case rchan <- ev:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
 func (e *executorAdapter) Run(ctx context.Context, _ string, commands []string) (RunHandle, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	rchan := make(chan RunEvent)
+	rchan := make(chan RunEvent, 32)
 	run := &runHandleImpl{ch: rchan, cancel: cancel}
 
 	go func() {
 		defer close(rchan)
 		for _, cmdText := range commands {
-			rchan <- RunEvent{Line: fmt.Sprintf("-> %s", cmdText)}
+			if !sendEvent(ctx, rchan, RunEvent{Line: fmt.Sprintf("-> %s", cmdText)}) {
+				return
+			}
 			if err := e.execAndStream(ctx, cmdText, rchan, run); err != nil {
-				rchan <- RunEvent{Err: fmt.Errorf("exec: %w", err)}
+				sendEvent(ctx, rchan, RunEvent{Err: fmt.Errorf("exec: %w", err)})
 				return
 			}
 		}
@@ -60,7 +75,7 @@ func (e *executorAdapter) Run(ctx context.Context, _ string, commands []string) 
 func (e *executorAdapter) execAndStream(ctx context.Context, cmdText string, rchan chan<- RunEvent, run *runHandleImpl) error {
 	rOut, wOut := io.Pipe()
 	rIn, wIn := io.Pipe()
-	run.stdin = wIn
+	run.setStdin(wIn)
 
 	execErr := make(chan error, 1)
 	go func() {
@@ -161,17 +176,27 @@ func emitChunkLines(chunk string, rchan chan<- RunEvent) string {
 type runHandleImpl struct {
 	ch     <-chan RunEvent
 	cancel context.CancelFunc
+	mu     sync.Mutex
 	stdin  io.WriteCloser
+}
+
+func (r *runHandleImpl) setStdin(w io.WriteCloser) {
+	r.mu.Lock()
+	r.stdin = w
+	r.mu.Unlock()
 }
 
 func (r *runHandleImpl) Events() <-chan RunEvent { return r.ch }
 func (r *runHandleImpl) Cancel()                 { r.cancel() }
 
 func (r *runHandleImpl) WriteInput(p []byte) (int, error) {
-	if r.stdin == nil {
+	r.mu.Lock()
+	w := r.stdin
+	r.mu.Unlock()
+	if w == nil {
 		return 0, fmt.Errorf("run does not accept input")
 	}
-	return r.stdin.Write(p)
+	return w.Write(p)
 }
 
 // trailingIncompleteEscape inspects the provided string and returns a
@@ -182,7 +207,7 @@ func (r *runHandleImpl) WriteInput(p []byte) (int, error) {
 // returned.
 var (
 	csiStartRe = regexp.MustCompile(`^\x1b\[[0-9;?]*[A-Za-z]`)
-	oscStartRe = regexp.MustCompile(`^\x1b\][^\x07]*\x07`)
+	oscStartRe = regexp.MustCompile(`^\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)`)
 	dcsStartRe = regexp.MustCompile(`^\x1bP[\s\S]*?\x1b\\`)
 )
 

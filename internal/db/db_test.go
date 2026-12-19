@@ -10,8 +10,8 @@ import (
 func TestInitDBCreatesFileAndSchema(t *testing.T) {
 	tmp := t.TempDir()
 	// Ensure user home resolves to tmp for DBPath
-	_ = os.Setenv("HOME", tmp)
-	_ = os.Setenv("USERPROFILE", tmp)
+	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
 
 	dbPath, err := config.DBPath()
 	if err != nil {

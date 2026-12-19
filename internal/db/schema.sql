@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS commands (
     command_set_id INTEGER NOT NULL,
     position INTEGER NOT NULL,
     command TEXT NOT NULL,
-    FOREIGN KEY(command_set_id) REFERENCES command_sets(id)
+    FOREIGN KEY(command_set_id) REFERENCES command_sets(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS tags (
@@ -22,7 +22,9 @@ CREATE TABLE IF NOT EXISTS tags (
 CREATE TABLE IF NOT EXISTS command_set_tags (
     command_set_id INTEGER NOT NULL,
     tag_id INTEGER NOT NULL,
-    PRIMARY KEY (command_set_id, tag_id)
+    PRIMARY KEY (command_set_id, tag_id),
+    FOREIGN KEY(command_set_id) REFERENCES command_sets(id) ON DELETE CASCADE,
+    FOREIGN KEY(tag_id) REFERENCES tags(id) ON DELETE CASCADE
 );
 
 -- Versioning: snapshots of a command_set at change points.
@@ -36,7 +38,7 @@ CREATE TABLE IF NOT EXISTS command_set_versions (
     description TEXT,
     commands TEXT NOT NULL, -- JSON array of commands or newline-separated commands
     operation TEXT NOT NULL, -- e.g., 'create','update','delete','rollback'
-    FOREIGN KEY(command_set_id) REFERENCES command_sets(id)
+    FOREIGN KEY(command_set_id) REFERENCES command_sets(id) ON DELETE CASCADE
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_command_set_versions_unique ON command_set_versions (command_set_id, version);

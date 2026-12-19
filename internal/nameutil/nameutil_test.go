@@ -2,28 +2,27 @@ package nameutil
 
 import "testing"
 
-func TestValidateName(t *testing.T) {
-	if err := ValidateName("  "); err == nil {
-		t.Fatalf("expected error for empty name")
+func TestValidateAndSanitizeName(t *testing.T) {
+	if err := ValidateName("deploy-prod"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
 	}
-	if err := ValidateName("ok name"); err != nil {
-		t.Fatalf("unexpected error for valid name: %v", err)
+	if err := ValidateName("   "); err == nil {
+		t.Fatal("expected error for blank name")
 	}
-	// control char
+	if err := ValidateName(string([]byte{0xff, 0xfe})); err == nil {
+		t.Fatal("expected error for invalid UTF-8")
+	}
 	if err := ValidateName("bad\x00name"); err == nil {
-		t.Fatalf("expected error for control bytes")
+		t.Fatal("expected error for control char")
 	}
-	// invalid utf8 sequence
-	if err := ValidateName(string([]byte{0xff, 0xff})); err == nil {
-		t.Fatalf("expected error for invalid utf8")
-	}
-}
 
-func TestSanitizeName(t *testing.T) {
-	if s, changed := SanitizeName("hello\x00world"); s != "helloworld" || !changed {
-		t.Fatalf("expected NUL removed: got %q changed=%v", s, changed)
+	if got, changed := SanitizeName(""); got != "" || changed {
+		t.Fatalf("expected empty unchanged, got (%q, %v)", got, changed)
 	}
-	if s, changed := SanitizeName(" a \u200B b "); s != "a  b" || !changed {
-		t.Fatalf("expected zero-width removed and trimmed: got %q changed=%v", s, changed)
+	if got, changed := SanitizeName("clean"); got != "clean" || changed {
+		t.Fatalf("expected clean unchanged, got (%q, %v)", got, changed)
+	}
+	if got, changed := SanitizeName(" \u200Bde\x07ploy\uFEFF "); got != "deploy" || !changed {
+		t.Fatalf("got (%q, %v), want (deploy, true)", got, changed)
 	}
 }

@@ -3,15 +3,16 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/VoxDroid/krnr/internal/version"
 	"github.com/spf13/cobra"
+
+	"github.com/VoxDroid/krnr/internal/version"
 )
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
-	Short: "Print version information",
+	Short: "Print krnr version information",
 	Run: func(_ *cobra.Command, _ []string) {
-		fmt.Printf("krnr %s\n", version.Version)
+		_, _ = fmt.Fprintln(stdoutDst, version.Info())
 	},
 }
 

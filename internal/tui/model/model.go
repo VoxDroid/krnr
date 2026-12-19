@@ -20,6 +20,8 @@ import (
 // ErrNotFound is returned when a requested command set cannot be found.
 var ErrNotFound = errors.New("not found")
 
+var initDB = db.InitDB
+
 // UIModel is a framework-agnostic model for screens and actions.
 // It depends only on adapter interfaces.
 type UIModel struct {
@@ -28,7 +30,8 @@ type UIModel struct {
 	impExp    adapters.ImportExportAdapter
 	installer adapters.InstallerAdapter
 
-	cache []adapters.CommandSetSummary
+	cache   []adapters.CommandSetSummary
+	cacheMu sync.RWMutex
 	// serialize Save/Update operations to avoid races when multiple
 	// concurrent saves are attempted (defensive, DB-enforced as well)
 	saveMu sync.Mutex
@@ -45,15 +48,23 @@ func (m *UIModel) RefreshList(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	m.cacheMu.Lock()
 	m.cache = list
+	m.cacheMu.Unlock()
 	return nil
 }
 
 // ListCached returns the cached command set summaries.
-func (m *UIModel) ListCached() []adapters.CommandSetSummary { return m.cache }
+func (m *UIModel) ListCached() []adapters.CommandSetSummary {
+	m.cacheMu.RLock()
+	defer m.cacheMu.RUnlock()
+	return m.cache
+}
 
 // FindByName searches the cache for a command set by name.
 func (m *UIModel) FindByName(name string) (adapters.CommandSetSummary, error) {
+	m.cacheMu.RLock()
+	defer m.cacheMu.RUnlock()
 	for _, cs := range m.cache {
 		if cs.Name == name {
 			return cs, nil
@@ -77,7 +88,11 @@ func (m *UIModel) Run(ctx context.Context, name string, _ []string) (adapters.Ru
 	if err != nil {
 		return nil, err
 	}
-	// params/args handling is TODO — for now, ignore args and run the commands
+	return m.executor.Run(ctx, name, cmds)
+}
+
+// RunCommands executes an explicit slice of commands (e.g. after parameter substitution).
+func (m *UIModel) RunCommands(ctx context.Context, name string, cmds []string) (adapters.RunHandle, error) {
 	return m.executor.Run(ctx, name, cmds)
 }
 
@@ -154,6 +169,11 @@ func (m *UIModel) ImportDB(ctx context.Context, src string, overwrite bool) erro
 	if m.impExp == nil {
 		return fmt.Errorf("import/export adapter not configured")
 	}
+	if overwrite {
+		if c, ok := m.registry.(interface{ Close() error }); ok {
+			_ = c.Close()
+		}
+	}
 	return m.impExp.ImportDB(ctx, src, overwrite)
 }
 
@@ -176,7 +196,7 @@ func (m *UIModel) ReopenDB(ctx context.Context) error {
 		_ = c.Close()
 	}
 	// Obtain a fresh DB connection and create a new repository/adapter.
-	dbConn, err := db.InitDB()
+	dbConn, err := initDB()
 	if err != nil {
 		return err
 	}
@@ -219,7 +239,11 @@ func (m *UIModel) Save(ctx context.Context, cs adapters.CommandSetSummary) error
 	m.saveMu.Lock()
 	defer m.saveMu.Unlock()
 
-	// sanitize names coming from adapters/UI
+	// Reject invalid UTF-8 before sanitization
+	if err := nameutil.ValidateName(cs.Name); err != nil && !strings.Contains(err.Error(), "control character") {
+		return err
+	}
+	// Sanitize invisible/control characters from copy/paste
 	if s, changed := nameutil.SanitizeName(cs.Name); changed {
 		cs.Name = s
 	}
@@ -227,15 +251,11 @@ func (m *UIModel) Save(ctx context.Context, cs adapters.CommandSetSummary) error
 	if name == "" {
 		return fmt.Errorf("invalid name: name cannot be empty")
 	}
-	// Validate characters (reject control bytes/non-UTF8)
-	if err := nameutil.ValidateName(name); err != nil {
-		return err
-	}
 	cs.Name = name
 	// Do not allow creating duplicate names; check under lock to avoid TOCTOU races
 	if _, err := m.registry.GetCommandSet(ctx, cs.Name); err == nil {
 		return fmt.Errorf("invalid name: name already exists")
-	} else if err != nil && err != adapters.ErrNotFound {
+	} else if err != nil && !errors.Is(err, adapters.ErrNotFound) {
 		return err
 	}
 	return m.registry.SaveCommandSet(ctx, cs)

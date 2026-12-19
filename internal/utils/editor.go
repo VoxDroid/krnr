@@ -5,21 +5,33 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+
+	"github.com/kballard/go-shellquote"
+)
+
+var (
+	currentOS   = runtime.GOOS
+	execCommand = exec.Command
 )
 
 // OpenEditor opens the given file in the user's preferred editor.
-// It respects the $EDITOR environment variable. On Windows if $EDITOR is not set,
-// it falls back to notepad; on Unix it falls back to vi.
+// It respects $EDITOR (supporting arguments like "code --wait").
+// Defaults to notepad on Windows and vi on Unix.
 func OpenEditor(path string) error {
 	editor := os.Getenv("EDITOR")
 	if editor == "" {
-		if runtime.GOOS == "windows" {
+		if currentOS == "windows" {
 			editor = "notepad"
 		} else {
 			editor = "vi"
 		}
 	}
-	cmd := exec.Command(editor, path)
+	parts, err := shellquote.Split(editor)
+	if err != nil || len(parts) == 0 {
+		parts = []string{editor}
+	}
+	args := append(parts[1:], path)
+	cmd := execCommand(parts[0], args...)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

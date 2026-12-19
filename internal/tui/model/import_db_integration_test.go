@@ -2,7 +2,6 @@ package model
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -10,7 +9,6 @@ import (
 
 	"github.com/VoxDroid/krnr/internal/config"
 	"github.com/VoxDroid/krnr/internal/db"
-	"github.com/VoxDroid/krnr/internal/importer"
 	"github.com/VoxDroid/krnr/internal/registry"
 	"github.com/VoxDroid/krnr/internal/tui/adapters"
 )
@@ -35,8 +33,7 @@ func TestImportDatabaseReopen(t *testing.T) {
 	tmp := t.TempDir()
 	dst := filepath.Join(tmp, "krnr.db")
 	src := filepath.Join(tmp, "src.db")
-	_ = os.Setenv(config.EnvKRNRDB, dst)
-	defer func() { _ = os.Unsetenv(config.EnvKRNRDB) }()
+	t.Setenv(config.EnvKRNRDB, dst)
 
 	// create a source DB with one command set
 	srcDB, err := sql.Open("sqlite", src)
@@ -64,8 +61,8 @@ func TestImportDatabaseReopen(t *testing.T) {
 	r := registry.NewRepository(activeConn)
 	m := New(adapters.NewRegistryAdapter(r), nil, adapters.NewImportExportAdapter(activeConn), nil)
 
-	// Import source into active DB (overwrite)
-	if err := importer.ImportDatabase(src, true, importer.ImportOptions{}); err != nil {
+	// Import source into active DB (overwrite) via model so active handle closes cleanly on Windows
+	if err := m.ImportDB(context.Background(), src, true); err != nil {
 		t.Fatalf("import database failed: %v", err)
 	}
 
