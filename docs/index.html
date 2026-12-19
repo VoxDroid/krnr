@@ -18,6 +18,8 @@
   <meta name="twitter:image" content="https://voxdroid.github.io/krnr/assets/social_preview.png">
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preload" href="assets/fonts/JetBrainsMonoNerdFont-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/JetBrainsMonoNerdFont-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -283,8 +285,8 @@ krnr import db krnr-backup.db --overwrite</pre>
             <rect x="0" y="0" width="1040" height="420" rx="10" fill="#0d1117"/>
             <!-- Layer 1 -->
             <rect x="24" y="24" width="992" height="74" rx="10" fill="#161c28" stroke="#f59e0b" stroke-width="2"/>
-            <text x="44" y="52" fill="#fbbf24" font-family="monospace" font-size="14" font-weight="700">LAYER 1 — PRESENTATION &amp; ENTRYPOINTS</text>
-            <text x="44" y="78" fill="#e6edf3" font-family="monospace" font-size="13">main.go  |  cmd/ (18 Cobra CLI Commands)  |  cmd/tui/ui/ (10-Mode Finite-State Bubble Tea + Lip Gloss Workbench)</text>
+            <text x="44" y="52" fill="var(--accent)" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">LAYER 1 — PRESENTATION &amp; ENTRYPOINTS</text>
+            <text x="44" y="78" fill="var(--text)" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">main.go  |  cmd/ (23 Cobra CLI Commands)  |  cmd/tui/ui/ (10-Mode Finite-State Bubble Tea + Lip Gloss Workbench)</text>
 
             <!-- Arrow 1 -->
             <line x1="520" y1="98" x2="520" y2="124" stroke="#f59e0b" stroke-width="2"/>
@@ -292,8 +294,8 @@ krnr import db krnr-backup.db --overwrite</pre>
 
             <!-- Layer 2 -->
             <rect x="24" y="130" width="992" height="74" rx="10" fill="#161c28" stroke="#3b4556" stroke-width="2"/>
-            <text x="44" y="158" fill="#fbbf24" font-family="monospace" font-size="14" font-weight="700">LAYER 2 — FRAMEWORK-AGNOSTIC APPLICATION MODEL &amp; ADAPTERS</text>
-            <text x="44" y="184" fill="#e6edf3" font-family="monospace" font-size="13">internal/tui/model (UIModel + Mutex Serialization)  |  internal/tui/adapters (Registry, Streaming Executor, IE, Installer)</text>
+            <text x="44" y="158" fill="var(--accent)" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">LAYER 2 — FRAMEWORK-AGNOSTIC APPLICATION MODEL &amp; ADAPTERS</text>
+            <text x="44" y="184" fill="var(--text)" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">internal/tui/model (UIModel + Mutex Serialization)  |  internal/tui/adapters (Registry, Streaming Executor, IE, Installer)</text>
 
             <!-- Arrow 2 -->
             <line x1="520" y1="204" x2="520" y2="230" stroke="#f59e0b" stroke-width="2"/>
@@ -301,8 +303,8 @@ krnr import db krnr-backup.db --overwrite</pre>
 
             <!-- Layer 3 -->
             <rect x="24" y="236" width="992" height="74" rx="10" fill="#161c28" stroke="#3b4556" stroke-width="2"/>
-            <text x="44" y="264" fill="#fbbf24" font-family="monospace" font-size="14" font-weight="700">LAYER 3 — CORE DOMAIN SERVICES (100.0% STATEMENT COVERAGE)</text>
-            <text x="44" y="290" fill="#e6edf3" font-family="monospace" font-size="13">registry (CRUD+Versions+Tags)  |  executor + security  |  exporter + importer  |  install  |  recorder  |  sanitize  |  user</text>
+            <text x="44" y="264" fill="var(--accent)" font-family="JetBrainsMono Nerd Font, monospace" font-size="14" font-weight="700">LAYER 3 — CORE DOMAIN SERVICES (100.0% STATEMENT COVERAGE)</text>
+            <text x="44" y="290" fill="var(--text)" font-family="JetBrainsMono Nerd Font, monospace" font-size="13">registry (CRUD+Versions+Tags)  |  executor + security  |  exporter + importer  |  install  |  recorder  |  sanitize  |  user</text>
 
             <!-- Arrow 3 -->
             <line x1="520" y1="310" x2="520" y2="336" stroke="#f59e0b" stroke-width="2"/>
@@ -310,7 +312,7 @@ krnr import db krnr-backup.db --overwrite</pre>
 
             <!-- Layer 4 -->
             <rect x="24" y="342" width="992" height="56" rx="10" fill="#121721" stroke="#10b981" stroke-width="2"/>
-            <text x="44" y="375" fill="#10b981" font-family="monospace" font-size="13" font-weight="700">LAYER 4 — STORAGE &amp; OS: modernc.org/sqlite (WAL + PRAGMA foreign_keys=ON)  |  0700 Data Dir  |  Cross-Platform Shells</text>
+            <text x="44" y="375" fill="#10b981" font-family="JetBrainsMono Nerd Font, monospace" font-size="13" font-weight="700">LAYER 4 — STORAGE &amp; OS: modernc.org/sqlite (WAL + PRAGMA foreign_keys=ON)  |  0700 Data Dir  |  Cross-Platform Shells</text>
           </svg>
         </div>
 
