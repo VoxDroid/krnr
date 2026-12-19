@@ -14,14 +14,14 @@ import (
 )
 
 type fakeReg struct {
-	sets       []adapters.CommandSetSummary
-	listErr    error
-	saveErr    error
-	delErr     error
-	verErr     error
-	applyErr   error
-	delVerErr  error
-	versions   []adapters.Version
+	sets      []adapters.CommandSetSummary
+	listErr   error
+	saveErr   error
+	delErr    error
+	verErr    error
+	applyErr  error
+	delVerErr error
+	versions  []adapters.Version
 }
 
 func (f *fakeReg) ListCommandSets(_ context.Context) ([]adapters.CommandSetSummary, error) {
@@ -117,9 +117,9 @@ type fakeIE struct {
 	dbErr  error
 }
 
-func (f *fakeIE) Export(_ context.Context, _, _ string) error       { return f.expErr }
+func (f *fakeIE) Export(_ context.Context, _, _ string) error            { return f.expErr }
 func (f *fakeIE) ImportSet(_ context.Context, _, _ string, _ bool) error { return f.impErr }
-func (f *fakeIE) ImportDB(_ context.Context, _ string, _ bool) error { return f.dbErr }
+func (f *fakeIE) ImportDB(_ context.Context, _ string, _ bool) error     { return f.dbErr }
 
 type fakeInst struct {
 	instErr   error

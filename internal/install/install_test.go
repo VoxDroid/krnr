@@ -18,41 +18,39 @@ func TestPlanInstallAndHelpers(t *testing.T) {
 	userHomeDir = func() (string, error) { return tmp, nil }
 
 	currentOS = "linux"
-	if got := DefaultUserBin(); got != filepath.Join(tmp, ".local", "bin") {
-		t.Fatalf("linux DefaultUserBin = %q", got)
+	{
+		got := DefaultUserBin()
+		requireTrue(t, !(got != filepath.Join(tmp, ".local", "bin")), "check failed")
 	}
-	if got := systemBin(); got != "/usr/local/bin" {
-		t.Fatalf("linux systemBin = %q", got)
+	{
+		got := systemBin()
+		requireTrue(t, !(got != "/usr/local/bin"), "check failed")
 	}
 
 	currentOS = "windows"
-	if got := DefaultUserBin(); got != filepath.Join(tmp, "AppData", "Local", "Programs", "krnr") {
-		t.Fatalf("windows DefaultUserBin = %q", got)
+	{
+		got := DefaultUserBin()
+		requireTrue(t, !(got != filepath.Join(tmp, "AppData", "Local", "Programs", "krnr")), "check failed")
 	}
-	if got := systemBin(); got != `C:\Program Files\krnr` {
-		t.Fatalf("windows systemBin = %q", got)
+	{
+		got := systemBin()
+		requireTrue(t, !(got != `C:\Program Files\krnr`), "check failed")
 	}
-	if got := binaryName(); got != "krnr.exe" {
-		t.Fatalf("windows binaryName = %q", got)
+	{
+		got := binaryName()
+		requireTrue(t, !(got != "krnr.exe"), "check failed")
 	}
-	if !ContainsPath(tmp+string(os.PathListSeparator), tmp) {
-		t.Fatal("expected windows ContainsPath match")
-	}
+	requireTrue(t, !(!ContainsPath(tmp+string(os.PathListSeparator), tmp)), "check failed")
 
 	currentOS = "linux"
-	if ContainsPath("", tmp) || ContainsPath(tmp, "") {
-		t.Fatal("expected empty ContainsPath false")
-	}
-	if !ContainsPath(string(os.PathListSeparator)+tmp, tmp) {
-		t.Fatal("expected linux ContainsPath match")
-	}
-	if ContainsPath("/other/dir", tmp) {
-		t.Fatal("expected linux ContainsPath mismatch")
-	}
+	requireTrue(t, !(ContainsPath("", tmp) || ContainsPath(tmp, "")), "check failed")
+	requireTrue(t, !(!ContainsPath(string(os.PathListSeparator)+tmp, tmp)), "check failed")
+	requireTrue(t, !(ContainsPath("/other/dir", tmp)), "check failed")
 
 	userHomeDir = func() (string, error) { return "", errors.New("no home") }
-	if got := DefaultUserBin(); got != "." {
-		t.Fatalf("fallback DefaultUserBin = %q", got)
+	{
+		got := DefaultUserBin()
+		requireTrue(t, !(got != "."), "check failed")
 	}
 
 	// PlanInstall modes
@@ -81,9 +79,7 @@ func TestInstallStatusAndUninstallFlow(t *testing.T) {
 
 	// Create fake source binary
 	srcBin := filepath.Join(tmp, "krnr-src")
-	if err := os.WriteFile(srcBin, []byte("#!/bin/sh\necho krnr\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	requireNoErr(t, os.WriteFile(srcBin, []byte("#!/bin/sh\necho krnr\n"), 0o755), "unexpected error")
 
 	// PlanUninstall & Uninstall when not installed
 	if acts, err := PlanUninstall(); err != nil || len(acts) != 1 {
@@ -101,18 +97,15 @@ func TestInstallStatusAndUninstallFlow(t *testing.T) {
 
 	// Real install with AddToPath (twice to test idempotent profile append)
 	acts, err := ExecuteInstall(Options{Path: installDir, From: srcBin, AddToPath: true})
-	if err != nil || len(acts) != 2 {
-		t.Fatalf("ExecuteInstall = (%v, %v)", acts, err)
-	}
-	if _, err := appendUnixPathProfile(installDir); err != nil {
-		t.Fatalf("idempotent profile append failed: %v", err)
+	requireTrue(t, !(err != nil || len(acts) != 2), "check failed")
+	{
+		_, err := appendUnixPathProfile(installDir)
+		requireNoErr(t, err, "unexpected error")
 	}
 
 	// GetStatus sees installed binary & metadata
 	st, err := GetStatus()
-	if err != nil || !st.UserInstalled || !st.MetadataFound {
-		t.Fatalf("GetStatus = (%+v, %v)", st, err)
-	}
+	requireTrue(t, !(err != nil || !st.UserInstalled || !st.MetadataFound), "check failed")
 	// Also cover SystemInstalled branch via os.Stat on existing systemPath
 	st2, _ := GetStatus()
 	_ = st2
@@ -140,105 +133,105 @@ func TestInstallErrorPaths(t *testing.T) {
 	})
 
 	executablePath = func() (string, error) { return "", errors.New("exec err") }
-	if _, err := ExecuteInstall(Options{Path: tmp}); err == nil {
-		t.Fatal("expected executablePath error")
+	{
+		_, err := ExecuteInstall(Options{Path: tmp})
+		requireErr(t, err, "expected error")
 	}
 	executablePath = origExec
 
 	// Default executablePath works when From == ""
-	if _, err := ExecuteInstall(Options{Path: filepath.Join(tmp, "selfbin")}); err != nil {
-		t.Fatalf("ExecuteInstall with default executable failed: %v", err)
+	{
+		_, err := ExecuteInstall(Options{Path: filepath.Join(tmp, "selfbin")})
+		requireNoErr(t, err, "unexpected error")
 	}
 
 	mkdirAll = func(string, os.FileMode) error { return errors.New("mkdir err") }
-	if _, err := ExecuteInstall(Options{Path: tmp, From: tmp}); err == nil {
-		t.Fatal("expected mkdir error")
+	{
+		_, err := ExecuteInstall(Options{Path: tmp, From: tmp})
+		requireErr(t, err, "expected error")
 	}
 	mkdirAll = origMkdir
 
 	openFile = func(string) (*os.File, error) { return nil, errors.New("open err") }
-	if err := copyExecutable("a", filepath.Join(tmp, "b")); err == nil {
-		t.Fatal("expected open error")
-	}
+	requireErr(t, copyExecutable("a", filepath.Join(tmp, "b")), "expected error")
 	openFile = origOpen
 
 	srcBin := filepath.Join(tmp, "src")
 	_ = os.WriteFile(srcBin, []byte("x"), 0o600)
 
 	createTemp = func(string, string) (*os.File, error) { return nil, errors.New("tmp err") }
-	if err := copyExecutable(srcBin, filepath.Join(tmp, "b")); err == nil {
-		t.Fatal("expected createTemp error")
-	}
+	requireErr(t, copyExecutable(srcBin, filepath.Join(tmp, "b")), "expected error")
 	createTemp = origTmp
 
 	// io.Copy error when source is a directory
-	if err := copyExecutable(tmp, filepath.Join(tmp, "b")); err == nil {
-		t.Fatal("expected copy error for dir source")
-	}
+	requireErr(t, copyExecutable(tmp, filepath.Join(tmp, "b")), "expected error")
 
 	renameFile = func(string, string) error { return errors.New("rename err") }
-	if err := copyExecutable(srcBin, filepath.Join(tmp, "b")); err == nil {
-		t.Fatal("expected rename error")
-	}
+	requireErr(t, copyExecutable(srcBin, filepath.Join(tmp, "b")), "expected error")
 	renameFile = origRename
 
 	// Metadata errors
 	ensureDataDir = func() (string, error) { return "", errors.New("dir err") }
-	if err := saveMetadata(metadata{}); err == nil {
-		t.Fatal("expected saveMetadata error")
+	requireErr(t, saveMetadata(metadata{}), "expected error")
+	{
+		_, err := loadMetadata()
+		requireErr(t, err, "expected error")
 	}
-	if _, err := loadMetadata(); err == nil {
-		t.Fatal("expected loadMetadata error")
+	{
+		_, err := PlanUninstall()
+		requireErr(t, err, "expected error")
 	}
-	if _, err := PlanUninstall(); err == nil {
-		t.Fatal("expected PlanUninstall error")
-	}
-	if _, err := Uninstall(false); err == nil {
-		t.Fatal("expected Uninstall error")
+	{
+		_, err := Uninstall(false)
+		requireErr(t, err, "expected error")
 	}
 	ensureDataDir = origDir
 
 	// Corrupt metadata JSON
 	p, _ := metadataPath()
 	_ = os.WriteFile(p, []byte("{bad"), 0o600)
-	if _, err := loadMetadata(); err == nil {
-		t.Fatal("expected unmarshal error")
+	{
+		_, err := loadMetadata()
+		requireErr(t, err, "expected error")
 	}
 	_ = os.Remove(p)
 
 	// appendUnixPathProfile errors (missing home and unwritable profile path)
 	userHomeDir = func() (string, error) { return "", errors.New("no home") }
-	if _, err := appendUnixPathProfile("/tmp/x"); err == nil {
-		t.Fatal("expected no home error")
+	{
+		_, err := appendUnixPathProfile("/tmp/x")
+		requireErr(t, err, "expected error")
 	}
 	// Home points to a file instead of a dir so OpenFile fails
 	userHomeDir = func() (string, error) { return srcBin, nil }
-	if _, err := appendUnixPathProfile("/tmp/x"); err == nil {
-		t.Fatal("expected OpenFile error")
+	{
+		_, err := appendUnixPathProfile("/tmp/x")
+		requireErr(t, err, "expected error")
 	}
 }
 
 func TestInstallRemainingBranches(t *testing.T) {
 	// resolveTargetPath System=true
-	if got := resolveTargetPath(Options{System: true}); !strings.Contains(got, "krnr") {
-		t.Fatalf("unexpected system target: %s", got)
+	{
+		got := resolveTargetPath(Options{System: true})
+		requireTrue(t, !(!strings.Contains(got, "krnr")), "check failed")
 	}
 
 	// loadMetadata non-NotExist read error (directory at install.json)
 	tmp := t.TempDir()
 	t.Setenv("KRNR_HOME", tmp)
-	if err := os.MkdirAll(filepath.Join(tmp, "install.json"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := loadMetadata(); err == nil {
-		t.Fatal("expected read error when install.json is a directory")
+	requireNoErr(t, os.MkdirAll(filepath.Join(tmp, "install.json"), 0o755), "unexpected error")
+	{
+		_, err := loadMetadata()
+		requireErr(t, err, "expected error")
 	}
 	_ = os.RemoveAll(filepath.Join(tmp, "install.json"))
 
 	// ExecuteInstall with From="" (default executablePath) and GetStatus SystemInstalled=true
 	dstDir := filepath.Join(tmp, "bin")
-	if _, err := ExecuteInstall(Options{Path: dstDir}); err != nil {
-		t.Fatalf("ExecuteInstall default From: %v", err)
+	{
+		_, err := ExecuteInstall(Options{Path: dstDir})
+		requireNoErr(t, err, "unexpected error")
 	}
 
 	// GetStatus with SystemInstalled=true
@@ -250,27 +243,49 @@ func TestInstallRemainingBranches(t *testing.T) {
 	systemBin = func() string { return sysDir }
 
 	st, err := GetStatus()
-	if err != nil || !st.SystemInstalled {
-		t.Fatalf("expected SystemInstalled=true, got st=%+v err=%v", st, err)
-	}
+	requireTrue(t, !(err != nil || !st.SystemInstalled), "check failed")
 }
 
 func TestInstallFinalTwoBranches(t *testing.T) {
 	// resolveTargetPath default user bin
-	if got := resolveTargetPath(Options{}); !strings.Contains(got, "krnr") {
-		t.Fatalf("unexpected default user bin target: %s", got)
+	{
+		got := resolveTargetPath(Options{})
+		requireTrue(t, !(!strings.Contains(got, "krnr")), "check failed")
 	}
 	// ExecuteInstall executablePath error
 	origExec := executablePath
 	defer func() { executablePath = origExec }()
 	executablePath = func() (string, error) { return "", os.ErrPermission }
-	if _, err := ExecuteInstall(Options{Path: t.TempDir()}); err == nil {
-		t.Fatal("expected executablePath error")
+	{
+		_, err := ExecuteInstall(Options{Path: t.TempDir()})
+		requireErr(t, err, "expected error")
 	}
 }
 
 func TestExecuteInstallCopyError(t *testing.T) {
-	if _, err := ExecuteInstall(Options{From: "/nonexistent/krnr-src", Path: t.TempDir()}); err == nil {
-		t.Fatal("expected copyExecutable error")
+	{
+		_, err := ExecuteInstall(Options{From: "/nonexistent/krnr-src", Path: t.TempDir()})
+		requireErr(t, err, "expected error")
+	}
+}
+
+func requireNoErr(t *testing.T, err error, ctx string) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("%s: %v", ctx, err)
+	}
+}
+
+func requireErr(t *testing.T, err error, ctx string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("expected error: %s", ctx)
+	}
+}
+
+func requireTrue(t *testing.T, cond bool, ctx string) {
+	t.Helper()
+	if !cond {
+		t.Fatalf("assertion failed: %s", ctx)
 	}
 }

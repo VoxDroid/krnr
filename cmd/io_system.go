@@ -3,6 +3,7 @@ package cmd
 import (
 	"database/sql"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -49,7 +50,11 @@ var exportSetCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dst, _ := cmd.Flags().GetString("dst")
 		if dst == "" {
-			dst = args[0] + ".db"
+			base := filepath.Base(strings.ReplaceAll(args[0], "\\", "/"))
+			if base == "." || base == "/" || base == ".." {
+				base = "export"
+			}
+			dst = base + ".db"
 		}
 		return withRepo(func(conn *sql.DB, _ *registry.Repository) error {
 			if err := exporter.ExportCommandSet(conn, args[0], dst); err != nil {
@@ -111,8 +116,11 @@ var installCmd = &cobra.Command{
 		checkFlag, _ := cmd.Flags().GetBool("check")
 		addPath, _ := cmd.Flags().GetBool("add-to-path")
 		yesFlag, _ := cmd.Flags().GetBool("yes")
-		if userFlag && sysFlag {
+		if cmd.Flags().Changed("user") && userFlag && sysFlag {
 			return fmt.Errorf("cannot specify both --user and --system")
+		}
+		if sysFlag && !cmd.Flags().Changed("user") {
+			userFlag = false
 		}
 
 		opts := install.Options{
@@ -194,7 +202,11 @@ var whoamiCmd = &cobra.Command{
 			_, _ = fmt.Fprintln(stdoutDst, "No author profile configured. Run: krnr whoami set -n \"Your Name\"")
 			return nil
 		}
-		_, _ = fmt.Fprintf(stdoutDst, "%s <%s>\n", p.Name, p.Email)
+		if strings.TrimSpace(p.Email) != "" {
+			_, _ = fmt.Fprintf(stdoutDst, "%s <%s>\n", p.Name, p.Email)
+		} else {
+			_, _ = fmt.Fprintf(stdoutDst, "%s\n", p.Name)
+		}
 		return nil
 	},
 }

@@ -20,13 +20,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.25.5"
+          go-version-file: go.mod
           cache: true
       - name: Verify test suite before release
-        run: go test ./...
+        run: go test -count=1 ./...
       - name: Build release binaries and SHA-256 checksums
         env:
           TAG: ${{ github.ref_name }}
@@ -42,11 +42,15 @@ jobs:
             EXT=""
             if [ "$GOOS" = "windows" ]; then EXT=".exe"; fi
             OUT="dist/krnr-${TAG}-${GOOS}-${GOARCH}${EXT}"
-            CGO_ENABLED=0 GOOS=$GOOS GOARCH=$GOARCH go build -trimpath               -ldflags "-s -w -X github.com/VoxDroid/krnr/internal/version.Version=${TAG} -X github.com/VoxDroid/krnr/internal/version.Commit=${COMMIT} -X github.com/VoxDroid/krnr/internal/version.BuildDate=${BUILD_DATE}"               -o "$OUT" .
+            CGO_ENABLED=0 GOOS=$GOOS GOARCH=$GOARCH go build -trimpath \
+              -ldflags "-s -w -X github.com/VoxDroid/krnr/internal/version.Version=${TAG} -X github.com/VoxDroid/krnr/internal/version.Commit=${COMMIT} -X github.com/VoxDroid/krnr/internal/version.BuildDate=${BUILD_DATE}" \
+              -o "$OUT" .
           done
           (cd dist && sha256sum * > checksums.txt)
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/*             --title "krnr ${GITHUB_REF_NAME}"             --generate-notes
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "krnr ${GITHUB_REF_NAME}" \
+            --generate-notes

@@ -58,14 +58,14 @@ type App struct {
 	paramTarget string
 
 	// Live runner state
-	runID      int
-	runName    string
-	runHandle  adapters.RunHandle
-	runLines   []string
-	runActive  bool
-	runErr     string
-	runInput   string
-	runScroll  int
+	runID     int
+	runName   string
+	runHandle adapters.RunHandle
+	runLines  []string
+	runActive bool
+	runErr    string
+	runInput  string
+	runScroll int
 
 	// Versions drawer state
 	versions      []adapters.Version
@@ -176,15 +176,16 @@ func (a *App) loadSelectedDetail() {
 	a.hasDetail = true
 }
 
-func (a *App) refreshRegistry() {
+func (a *App) refreshRegistry() bool {
 	if a.uiModel == nil {
-		return
+		return false
 	}
 	if err := a.uiModel.RefreshList(context.Background()); err != nil {
 		a.setToast(fmt.Sprintf("Refresh failed: %v", err), true)
-		return
+		return false
 	}
 	a.syncFromCache()
+	return true
 }
 
 // Update implements tea.Model and dispatches events by ScreenMode.
@@ -208,7 +209,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (a *App) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
-	if key == "ctrl+c" && a.mode != ModeRun {
+	if key == "ctrl+c" && (a.mode != ModeRun || !a.runActive) {
 		return a, tea.Quit
 	}
 	switch a.mode {
@@ -241,42 +242,13 @@ func (a *App) updateBrowse(key string) (tea.Model, tea.Cmd) {
 	case "q":
 		return a, tea.Quit
 	case "j", "down":
-		if a.cursor < len(a.filtered)-1 {
-			a.cursor++
-			a.loadSelectedDetail()
-		}
+		a.moveBrowseCursor(1)
 	case "k", "up":
-		if a.cursor > 0 {
-			a.cursor--
-			a.loadSelectedDetail()
-		}
+		a.moveBrowseCursor(-1)
 	case "/":
 		a.mode = ModeFilter
 	case "n":
 		a.openEditorNew()
-	case "e":
-		if a.hasDetail {
-			a.openEditorEdit(a.detail)
-		}
-	case "enter", "r":
-		if a.hasDetail {
-			return a.initiateRun(a.detail)
-		}
-	case "d":
-		if a.hasDetail {
-			a.openConfirm(
-				ConfirmDeleteSet,
-				"Delete Command Set",
-				fmt.Sprintf("Permanently delete %q and all of its versions?", a.detail.Name),
-				a.detail.Name,
-				0,
-				ModeBrowse,
-			)
-		}
-	case "v":
-		if a.hasDetail {
-			a.openVersions(a.detail.Name)
-		}
 	case "m":
 		a.menuCursor = 0
 		a.statusSnapshot = ""
@@ -284,10 +256,45 @@ func (a *App) updateBrowse(key string) (tea.Model, tea.Cmd) {
 	case "t":
 		a.toggleTheme()
 	case "R":
-		a.refreshRegistry()
-		a.setToast("Registry reloaded", false)
+		if a.refreshRegistry() {
+			a.setToast("Registry reloaded", false)
+		}
 	case "?":
 		a.mode = ModeHelp
+	default:
+		return a.updateBrowseSelection(key)
+	}
+	return a, nil
+}
+
+func (a *App) moveBrowseCursor(delta int) {
+	next := a.cursor + delta
+	if next >= 0 && next < len(a.filtered) {
+		a.cursor = next
+		a.loadSelectedDetail()
+	}
+}
+
+func (a *App) updateBrowseSelection(key string) (tea.Model, tea.Cmd) {
+	if !a.hasDetail {
+		return a, nil
+	}
+	switch key {
+	case "e":
+		a.openEditorEdit(a.detail)
+	case "enter", "r":
+		return a.initiateRun(a.detail)
+	case "d":
+		a.openConfirm(
+			ConfirmDeleteSet,
+			"Delete Command Set",
+			fmt.Sprintf("Permanently delete %q and all of its versions?", a.detail.Name),
+			a.detail.Name,
+			0,
+			ModeBrowse,
+		)
+	case "v":
+		a.openVersions(a.detail.Name)
 	}
 	return a, nil
 }

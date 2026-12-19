@@ -15,29 +15,29 @@ const (
 
 // Theme holds all Lip Gloss styles for consistent rendering across every TUI mode.
 type Theme struct {
-	Name          ThemeName
-	Header        lipgloss.Style
-	HeaderBadge   lipgloss.Style
-	HeaderMeta    lipgloss.Style
-	Pane          lipgloss.Style
-	PaneActive    lipgloss.Style
-	PaneTitle     lipgloss.Style
-	Item          lipgloss.Style
-	ItemSelected  lipgloss.Style
-	Tag           lipgloss.Style
-	Label         lipgloss.Style
-	Value         lipgloss.Style
-	Muted         lipgloss.Style
-	Code          lipgloss.Style
-	Modal         lipgloss.Style
-	ModalTitle    lipgloss.Style
-	Input         lipgloss.Style
-	InputActive   lipgloss.Style
-	StatusOK      lipgloss.Style
-	StatusErr     lipgloss.Style
-	StatusWarn    lipgloss.Style
-	Footer        lipgloss.Style
-	KeyHint       lipgloss.Style
+	Name         ThemeName
+	Header       lipgloss.Style
+	HeaderBadge  lipgloss.Style
+	HeaderMeta   lipgloss.Style
+	Pane         lipgloss.Style
+	PaneActive   lipgloss.Style
+	PaneTitle    lipgloss.Style
+	Item         lipgloss.Style
+	ItemSelected lipgloss.Style
+	Tag          lipgloss.Style
+	Label        lipgloss.Style
+	Value        lipgloss.Style
+	Muted        lipgloss.Style
+	Code         lipgloss.Style
+	Modal        lipgloss.Style
+	ModalTitle   lipgloss.Style
+	Input        lipgloss.Style
+	InputActive  lipgloss.Style
+	StatusOK     lipgloss.Style
+	StatusErr    lipgloss.Style
+	StatusWarn   lipgloss.Style
+	Footer       lipgloss.Style
+	KeyHint      lipgloss.Style
 }
 
 // NewTheme returns the Lip Gloss style set for the requested ThemeName.

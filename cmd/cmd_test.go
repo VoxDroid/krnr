@@ -58,21 +58,18 @@ func TestRootVersionAndTUI(t *testing.T) {
 	t.Setenv("KRNR_HOME", tmp)
 
 	// Root help & --whoami
-	if _, err := execCLI(t, ""); err != nil {
-		t.Fatalf("root help: %v", err)
+	{
+		_, err := execCLI(t, "")
+		requireNoErr(t, err, "unexpected error")
 	}
 	out, err := execCLI(t, "", "--whoami")
-	if err != nil || !strings.Contains(out, "VoxDroid") {
-		t.Fatalf("--whoami: %q %v", out, err)
-	}
+	requireTrue(t, !(err != nil || !strings.Contains(out, "VoxDroid")), "check failed")
 	// Reset persistent flag
 	_ = rootCmd.PersistentFlags().Set("whoami", "false")
 
 	// Version
 	out, err = execCLI(t, "", "version")
-	if err != nil || !strings.Contains(out, "2.0.0") {
-		t.Fatalf("version: %q %v", out, err)
-	}
+	requireTrue(t, !(err != nil || !strings.Contains(out, "2.0.0")), "check failed")
 
 	// TUI with stubbed program runner (amber + high-contrast)
 	origRunTUI := runTUIProgram
@@ -92,8 +89,9 @@ func TestRootVersionAndTUI(t *testing.T) {
 	// withRepo error branch
 	origInit := initDBFunc
 	initDBFunc = func() (*sql.DB, error) { return nil, errors.New("db down") }
-	if _, err := execCLI(t, "", "list"); err == nil {
-		t.Fatal("expected db error")
+	{
+		_, err := execCLI(t, "", "list")
+		requireErr(t, err, "expected error")
 	}
 	initDBFunc = origInit
 }
@@ -104,94 +102,106 @@ func TestSaveRecordListDescribeManageRun(t *testing.T) {
 
 	// Empty list
 	out, err := execCLI(t, "", "list")
-	if err != nil || !strings.Contains(out, "No command sets") {
-		t.Fatalf("empty list: %q %v", out, err)
-	}
+	requireTrue(t, !(err != nil || !strings.Contains(out, "No command sets")), "check failed")
 
 	// Whoami unset -> set -> view -> clear -> errors
 	out, err = execCLI(t, "", "whoami")
-	if err != nil || !strings.Contains(out, "No author") {
-		t.Fatalf("whoami empty: %q %v", out, err)
-	}
-	if _, err := execCLI(t, "", "whoami", "set", "-n", "Vox", "-e", "vox@example.com"); err != nil {
-		t.Fatalf("whoami set: %v", err)
+	requireTrue(t, !(err != nil || !strings.Contains(out, "No author")), "check failed")
+	{
+		_, err := execCLI(t, "", "whoami", "set", "-n", "Vox", "-e", "vox@example.com")
+		requireNoErr(t, err, "unexpected error")
 	}
 	out, err = execCLI(t, "", "whoami")
-	if err != nil || !strings.Contains(out, "Vox") {
-		t.Fatalf("whoami get: %q %v", out, err)
-	}
-	if _, err := execCLI(t, "", "whoami", "set", "-n", ""); err == nil {
-		t.Fatal("expected empty name error")
+	requireTrue(t, !(err != nil || !strings.Contains(out, "Vox")), "check failed")
+	{
+		_, err := execCLI(t, "", "whoami", "set", "-n", "")
+		requireErr(t, err, "expected error")
 	}
 
 	// Save errors: invalid name, no -c, blank -c
-	if _, err := execCLI(t, "", "save", "   ", "-c", "echo 1"); err == nil {
-		t.Fatal("expected invalid name error")
+	{
+		_, err := execCLI(t, "", "save", "   ", "-c", "echo 1")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "save", "bad"); err == nil {
-		t.Fatal("expected missing -c error")
+	{
+		_, err := execCLI(t, "", "save", "bad")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "save", "blank", "-c", "   "); err == nil {
-		t.Fatal("expected blank command error")
+	{
+		_, err := execCLI(t, "", "save", "blank", "-c", "   ")
+		requireErr(t, err, "expected error")
 	}
 
 	// Save valid (inherits whoami) & duplicate error
-	if _, err := execCLI(t, "", "save", "deploy", "-d", "Ship app", "-c", "echo {{env}}"); err != nil {
-		t.Fatalf("save deploy: %v", err)
+	{
+		_, err := execCLI(t, "", "save", "deploy", "-d", "Ship app", "-c", "echo {{env}}")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "save", "deploy", "-c", "echo dup"); err == nil {
-		t.Fatal("expected duplicate save error")
+	{
+		_, err := execCLI(t, "", "save", "deploy", "-c", "echo dup")
+		requireErr(t, err, "expected error")
 	}
 
 	// Clear whoami
-	if _, err := execCLI(t, "", "whoami", "clear"); err != nil {
-		t.Fatalf("whoami clear: %v", err)
+	{
+		_, err := execCLI(t, "", "whoami", "clear")
+		requireNoErr(t, err, "unexpected error")
 	}
 
 	// Record: invalid name, empty input, valid, duplicate
-	if _, err := execCLI(t, "", "record", "   "); err == nil {
-		t.Fatal("expected invalid record name")
+	{
+		_, err := execCLI(t, "", "record", "   ")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, ":end\n", "record", "emptyrec"); err == nil {
-		t.Fatal("expected no commands recorded error")
+	{
+		_, err := execCLI(t, ":end\n", "record", "emptyrec")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "echo rec1\n:end\n", "record", "rec1", "-d", "Recorded"); err != nil {
-		t.Fatalf("record valid: %v", err)
+	{
+		_, err := execCLI(t, "echo rec1\n:end\n", "record", "rec1", "-d", "Recorded")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "echo rec2\n:end\n", "record", "rec1"); err == nil {
-		t.Fatal("expected duplicate record error")
+	{
+		_, err := execCLI(t, "echo rec2\n:end\n", "record", "rec1")
+		requireErr(t, err, "expected error")
 	}
 
 	// Tag add/remove & missing set errors
-	if _, err := execCLI(t, "", "tag", "add", "missing", "ops"); err == nil {
-		t.Fatal("expected missing set")
+	{
+		_, err := execCLI(t, "", "tag", "add", "missing", "ops")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "tag", "add", "deploy", "ops"); err != nil {
-		t.Fatalf("tag add: %v", err)
+	{
+		_, err := execCLI(t, "", "tag", "add", "deploy", "ops")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "tag", "remove", "missing", "ops"); err == nil {
-		t.Fatal("expected missing set")
+	{
+		_, err := execCLI(t, "", "tag", "remove", "missing", "ops")
+		requireErr(t, err, "expected error")
 	}
 
 	// List: all, by tag, text filter (match & miss), fuzzy filter (match & miss)
-	if _, err := execCLI(t, "", "list", "--tag", "ops"); err != nil {
-		t.Fatalf("list tag: %v", err)
+	{
+		_, err := execCLI(t, "", "list", "--tag", "ops")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "list", "--tag", "", "--filter", "deploy", "--fuzzy=false"); err != nil {
-		t.Fatalf("list filter: %v", err)
+	{
+		_, err := execCLI(t, "", "list", "--tag", "", "--filter", "deploy", "--fuzzy=false")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "list", "--filter", "zzz-miss", "--fuzzy=false"); err != nil {
-		t.Fatalf("list filter miss: %v", err)
+	{
+		_, err := execCLI(t, "", "list", "--filter", "zzz-miss", "--fuzzy=false")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "list", "--filter", "dpy", "--fuzzy=true"); err != nil {
-		t.Fatalf("list fuzzy match: %v", err)
+	{
+		_, err := execCLI(t, "", "list", "--filter", "dpy", "--fuzzy=true")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "list", "--filter", "zzz", "--fuzzy=true"); err != nil {
-		t.Fatalf("list fuzzy miss: %v", err)
+	{
+		_, err := execCLI(t, "", "list", "--filter", "zzz", "--fuzzy=true")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if !fuzzyContains("abc", "") {
-		t.Fatal("fuzzyContains empty needle")
-	}
+	requireTrue(t, !(!fuzzyContains("abc", "")), "check failed")
 	// Reset list flags
 	_ = listCmd.Flags().Set("tag", "")
 	_ = listCmd.Flags().Set("filter", "")
@@ -199,101 +209,118 @@ func TestSaveRecordListDescribeManageRun(t *testing.T) {
 
 	// Describe found & missing
 	out, err = execCLI(t, "", "describe", "deploy")
-	if err != nil || !strings.Contains(out, "ops") {
-		t.Fatalf("describe: %q %v", out, err)
-	}
-	if _, err := execCLI(t, "", "describe", "missing"); err == nil {
-		t.Fatal("expected missing describe")
+	requireTrue(t, !(err != nil || !strings.Contains(out, "ops")), "check failed")
+	{
+		_, err := execCLI(t, "", "describe", "missing")
+		requireErr(t, err, "expected error")
 	}
 
 	// Tag remove
-	if _, err := execCLI(t, "", "tag", "remove", "deploy", "ops"); err != nil {
-		t.Fatalf("tag remove: %v", err)
+	{
+		_, err := execCLI(t, "", "tag", "remove", "deploy", "ops")
+		requireNoErr(t, err, "unexpected error")
 	}
 
 	// Edit: missing, -c flag, editor callback (ok & err)
-	if _, err := execCLI(t, "", "edit", "missing", "-c", "echo x"); err == nil {
-		t.Fatal("expected missing edit")
+	{
+		_, err := execCLI(t, "", "edit", "missing", "-c", "echo x")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "edit", "deploy", "-c", "echo {{env}}"); err != nil {
-		t.Fatalf("edit -c: %v", err)
+	{
+		_, err := execCLI(t, "", "edit", "deploy", "-c", "echo {{env}}")
+		requireNoErr(t, err, "unexpected error")
 	}
 	origEd := openEditorFunc
 	openEditorFunc = func(_ string) (string, error) { return "", errors.New("ed fail") }
-	if _, err := execCLI(t, "", "edit", "deploy"); err == nil {
-		t.Fatal("expected editor error")
+	{
+		_, err := execCLI(t, "", "edit", "deploy")
+		requireErr(t, err, "expected error")
 	}
 	openEditorFunc = func(_ string) (string, error) { return "echo {{env}}\n\n", nil }
-	if _, err := execCLI(t, "", "edit", "deploy"); err != nil {
-		t.Fatalf("edit via editor: %v", err)
+	{
+		_, err := execCLI(t, "", "edit", "deploy")
+		requireNoErr(t, err, "unexpected error")
 	}
 	openEditorFunc = origEd
 
 	// History & rollback
-	if _, err := execCLI(t, "", "history", "deploy"); err != nil {
-		t.Fatalf("history: %v", err)
+	{
+		_, err := execCLI(t, "", "history", "deploy")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "history", "missing"); err == nil {
-		t.Fatal("expected missing history error")
+	{
+		_, err := execCLI(t, "", "history", "missing")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "rollback", "deploy", "--version", "0"); err == nil {
-		t.Fatal("expected version <= 0 error")
+	{
+		_, err := execCLI(t, "", "rollback", "deploy", "--version", "0")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "rollback", "deploy", "--version", "999"); err == nil {
-		t.Fatal("expected missing version error")
+	{
+		_, err := execCLI(t, "", "rollback", "deploy", "--version", "999")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "rollback", "deploy", "--version", "1"); err != nil {
-		t.Fatalf("rollback v1: %v", err)
+	{
+		_, err := execCLI(t, "", "rollback", "deploy", "--version", "1")
+		requireNoErr(t, err, "unexpected error")
 	}
 
 	// Run: bad param, missing set, confirm abort, dry-run, real run with show-stderr & param, dangerous blocked & --force
-	if _, err := execCLI(t, "", "run", "deploy", "--param", "badparam"); err == nil {
-		t.Fatal("expected bad param error")
+	{
+		_, err := execCLI(t, "", "run", "deploy", "--param", "badparam")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "run", "missing"); err == nil {
-		t.Fatal("expected missing run error")
+	{
+		_, err := execCLI(t, "", "run", "missing")
+		requireErr(t, err, "expected error")
 	}
 	out, err = execCLI(t, "n\n", "run", "deploy", "--confirm")
-	if err != nil || !strings.Contains(out, "aborted") {
-		t.Fatalf("run confirm abort: %q %v", out, err)
+	requireTrue(t, !(err != nil || !strings.Contains(out, "aborted")), "check failed")
+	{
+		_, err := execCLI(t, "", "run", "deploy", "--confirm=false", "--dry-run", "--verbose", "--param", "env=staging")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "run", "deploy", "--confirm=false", "--dry-run", "--verbose", "--param", "env=staging"); err != nil {
-		t.Fatalf("run dry-run: %v", err)
-	}
-	if _, err := execCLI(t, "", "run", "deploy", "--dry-run=false", "--show-stderr", "--suppress-command", "--param", "env=prod"); err != nil {
-		t.Fatalf("run real: %v", err)
+	{
+		_, err := execCLI(t, "", "run", "deploy", "--dry-run=false", "--show-stderr", "--suppress-command", "--param", "env=prod")
+		requireNoErr(t, err, "unexpected error")
 	}
 	// Dangerous command blocked without --force, allowed with --force --dry-run
-	if _, err := execCLI(t, "", "save", "danger", "-c", "rm -rf /"); err != nil {
-		t.Fatal(err)
+	{
+		_, err := execCLI(t, "", "save", "danger", "-c", "rm -rf /")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "run", "danger", "--dry-run=true", "--force=false"); err == nil {
-		t.Fatal("expected dangerous command blocked")
+	{
+		_, err := execCLI(t, "", "run", "danger", "--dry-run=true", "--force=false")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "run", "danger", "--dry-run=true", "--force=true"); err != nil {
-		t.Fatalf("expected --force override: %v", err)
+	{
+		_, err := execCLI(t, "", "run", "danger", "--dry-run=true", "--force=true")
+		requireNoErr(t, err, "unexpected error")
 	}
 	// Failing command execution
-	if _, err := execCLI(t, "", "save", "failcmd", "-c", "exit 1"); err != nil {
-		t.Fatal(err)
+	{
+		_, err := execCLI(t, "", "save", "failcmd", "-c", "exit 1")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "run", "failcmd", "--dry-run=false"); err == nil {
-		t.Fatal("expected exit 1 error")
+	{
+		_, err := execCLI(t, "", "run", "failcmd", "--dry-run=false")
+		requireErr(t, err, "expected error")
 	}
 
 	// Delete: abort, confirm yes, --yes, missing
 	out, err = execCLI(t, "n\n", "delete", "danger")
-	if err != nil || !strings.Contains(out, "aborted") {
-		t.Fatalf("delete abort: %q %v", out, err)
+	requireTrue(t, !(err != nil || !strings.Contains(out, "aborted")), "check failed")
+	{
+		_, err := execCLI(t, "y\n", "delete", "danger")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "y\n", "delete", "danger"); err != nil {
-		t.Fatalf("delete confirm yes: %v", err)
+	{
+		_, err := execCLI(t, "", "delete", "failcmd", "--yes")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "delete", "failcmd", "--yes"); err != nil {
-		t.Fatalf("delete --yes: %v", err)
-	}
-	if _, err := execCLI(t, "", "delete", "missing", "--yes"); err != nil {
-		t.Fatalf("delete missing: %v", err)
+	{
+		_, err := execCLI(t, "", "delete", "missing", "--yes")
+		requireErr(t, err, "expected error")
 	}
 }
 
@@ -305,78 +332,96 @@ func TestExportImportInstallUninstallStatus(t *testing.T) {
 	defer func() { _ = os.Chdir(origWD) }()
 
 	// Seed a set
-	if _, err := execCLI(t, "", "save", "s1", "-c", "echo 1"); err != nil {
-		t.Fatal(err)
+	{
+		_, err := execCLI(t, "", "save", "s1", "-c", "echo 1")
+		requireNoErr(t, err, "unexpected error")
 	}
 
 	// Export DB default dst & explicit dst & error
-	if _, err := execCLI(t, "", "export", "db"); err != nil {
-		t.Fatalf("export db default: %v", err)
+	{
+		_, err := execCLI(t, "", "export", "db")
+		requireNoErr(t, err, "unexpected error")
 	}
 	dbDst := filepath.Join(tmp, "backup.db")
-	if _, err := execCLI(t, "", "export", "db", "--dst", dbDst); err != nil {
-		t.Fatalf("export db explicit: %v", err)
+	{
+		_, err := execCLI(t, "", "export", "db", "--dst", dbDst)
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "export", "db", "--dst", filepath.Join(dbDst, "x.db")); err == nil {
-		t.Fatal("expected export db error")
+	{
+		_, err := execCLI(t, "", "export", "db", "--dst", filepath.Join(dbDst, "x.db"))
+		requireErr(t, err, "expected error")
 	}
 
 	// Export set default dst, explicit dst, missing set error
-	if _, err := execCLI(t, "", "export", "set", "s1"); err != nil {
-		t.Fatalf("export set default: %v", err)
+	{
+		_, err := execCLI(t, "", "export", "set", "s1")
+		requireNoErr(t, err, "unexpected error")
 	}
 	setDst := filepath.Join(tmp, "s1-exp.db")
-	if _, err := execCLI(t, "", "export", "set", "s1", "--dst", setDst); err != nil {
-		t.Fatalf("export set explicit: %v", err)
+	{
+		_, err := execCLI(t, "", "export", "set", "s1", "--dst", setDst)
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "export", "set", "missing", "--dst", setDst); err == nil {
-		t.Fatal("expected export missing set error")
+	{
+		_, err := execCLI(t, "", "export", "set", "missing", "--dst", setDst)
+		requireErr(t, err, "expected error")
 	}
 
 	// Import set ok & error
-	if _, err := execCLI(t, "", "import", "set", setDst, "--on-conflict", "skip"); err != nil {
-		t.Fatalf("import set: %v", err)
+	{
+		_, err := execCLI(t, "", "import", "set", setDst, "--on-conflict", "skip")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "import", "set", "/nonexistent/set.db"); err == nil {
-		t.Fatal("expected import set error")
+	{
+		_, err := execCLI(t, "", "import", "set", "/nonexistent/set.db")
+		requireErr(t, err, "expected error")
 	}
 
 	// Import DB ok & error
-	if _, err := execCLI(t, "", "import", "db", dbDst, "--overwrite"); err != nil {
-		t.Fatalf("import db: %v", err)
+	{
+		_, err := execCLI(t, "", "import", "db", dbDst, "--overwrite")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "import", "db", "/nonexistent/db.db", "--overwrite"); err == nil {
-		t.Fatal("expected import db error")
+	{
+		_, err := execCLI(t, "", "import", "db", "/nonexistent/db.db", "--overwrite")
+		requireErr(t, err, "expected error")
 	}
 
 	// Install dry-run, real install, error
 	srcBin := filepath.Join(tmp, "fakekrnr")
 	_ = os.WriteFile(srcBin, []byte("bin"), 0o755)
 	binDir := filepath.Join(tmp, "bin")
-	if _, err := execCLI(t, "", "install", "--from", srcBin, "--path", binDir, "--dry-run"); err != nil {
-		t.Fatalf("install dry-run: %v", err)
+	{
+		_, err := execCLI(t, "", "install", "--from", srcBin, "--path", binDir, "--dry-run")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "install", "--from", srcBin, "--path", binDir, "--dry-run=false"); err != nil {
-		t.Fatalf("install real: %v", err)
+	{
+		_, err := execCLI(t, "", "install", "--from", srcBin, "--path", binDir, "--dry-run=false")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "install", "--from", "/nonexistent/bin", "--path", binDir, "--dry-run=false"); err == nil {
-		t.Fatal("expected install error")
+	{
+		_, err := execCLI(t, "", "install", "--from", "/nonexistent/bin", "--path", binDir, "--dry-run=false")
+		requireErr(t, err, "expected error")
 	}
 
 	// Status
-	if _, err := execCLI(t, "", "status"); err != nil {
-		t.Fatalf("status: %v", err)
+	{
+		_, err := execCLI(t, "", "status")
+		requireNoErr(t, err, "unexpected error")
 	}
 
 	// Uninstall: dry-run, abort, --yes
-	if _, err := execCLI(t, "", "uninstall", "--dry-run"); err != nil {
-		t.Fatalf("uninstall dry-run: %v", err)
+	{
+		_, err := execCLI(t, "", "uninstall", "--dry-run")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "n\n", "uninstall", "--dry-run=false", "--yes=false"); err != nil {
-		t.Fatalf("uninstall abort: %v", err)
+	{
+		_, err := execCLI(t, "n\n", "uninstall", "--dry-run=false", "--yes=false")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "uninstall", "--dry-run=false", "--yes=true"); err != nil {
-		t.Fatalf("uninstall yes: %v", err)
+	{
+		_, err := execCLI(t, "", "uninstall", "--dry-run=false", "--yes=true")
+		requireNoErr(t, err, "unexpected error")
 	}
 	_ = db.InitDB
 	_ = install.Options{}
@@ -396,22 +441,25 @@ func TestCmdAllRemainingErrorBranches(t *testing.T) {
 	tuiProgramOpts = func() []tea.ProgramOption {
 		return []tea.ProgramOption{tea.WithInput(strings.NewReader("q")), tea.WithOutput(bytes.NewBuffer(nil))}
 	}
-	if _, err := execCLI(t, "", "tui"); err != nil {
-		t.Fatalf("default runTUIProgram: %v", err)
+	{
+		_, err := execCLI(t, "", "tui")
+		requireNoErr(t, err, "unexpected error")
 	}
 	tuiProgramOpts = origOpts
 
 	// 2. Default openEditorFunc: createTemp error, editor error, success
 	origCT := createTempFile
 	createTempFile = func(_, _ string) (*os.File, error) { return nil, errors.New("tmp fail") }
-	if _, err := openEditorFunc("echo 1"); err == nil {
-		t.Fatal("expected createTemp error")
+	{
+		_, err := openEditorFunc("echo 1")
+		requireErr(t, err, "expected error")
 	}
 	createTempFile = origCT
 
 	t.Setenv("EDITOR", "/nonexistent/editor-bin")
-	if _, err := openEditorFunc("echo 1"); err == nil {
-		t.Fatal("expected editor error")
+	{
+		_, err := openEditorFunc("echo 1")
+		requireErr(t, err, "expected error")
 	}
 	if runtime.GOOS == "windows" {
 		t.Setenv("EDITOR", "cmd /c exit 0")
@@ -421,11 +469,13 @@ func TestCmdAllRemainingErrorBranches(t *testing.T) {
 	if got, err := openEditorFunc("echo 1\n"); err != nil || !strings.Contains(got, "echo 1") {
 		t.Fatalf("openEditorFunc noop: %q %v", got, err)
 	}
-	if _, err := execCLI(t, "", "tui", "--theme", "invalid-theme"); err == nil {
-		t.Fatal("expected invalid theme error")
+	{
+		_, err := execCLI(t, "", "tui", "--theme", "invalid-theme")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "install", "--user", "--system"); err == nil {
-		t.Fatal("expected conflicting install flags error")
+	{
+		_, err := execCLI(t, "", "install", "--user", "--system")
+		requireErr(t, err, "expected error")
 	}
 
 	// 3. Record stdin read error
@@ -433,23 +483,21 @@ func TestCmdAllRemainingErrorBranches(t *testing.T) {
 	stdinSrc = failingReader{}
 	rootCmd.SetArgs([]string{"record", "badread"})
 	resetFlags(rootCmd)
-	if err := Execute(); err == nil {
-		t.Fatal("expected record read error")
-	}
+	requireErr(t, Execute(), "expected error")
 	stdinSrc = origIn
 
 	// 4. Closed DB error branches across browse, manage, run
-	if _, err := execCLI(t, "", "save", "tagged", "-c", "echo 1"); err != nil {
-		t.Fatal(err)
+	{
+		_, err := execCLI(t, "", "save", "tagged", "-c", "echo 1")
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := execCLI(t, "", "tag", "add", "tagged", "ci"); err != nil {
-		t.Fatal(err)
+	{
+		_, err := execCLI(t, "", "tag", "add", "tagged", "ci")
+		requireNoErr(t, err, "unexpected error")
 	}
 	// List showing tagSuffix
 	out, err := execCLI(t, "", "list")
-	if err != nil || !strings.Contains(out, "#ci") {
-		t.Fatalf("list with tags: %q %v", out, err)
-	}
+	requireTrue(t, !(err != nil || !strings.Contains(out, "#ci")), "check failed")
 
 	origInit := initDBFunc
 	initDBFunc = func() (*sql.DB, error) {
@@ -478,9 +526,7 @@ func TestCmdAllRemainingErrorBranches(t *testing.T) {
 
 	// 5. Partial-schema DB to hit ReplaceCommands, AddTagToCommandSet, RemoveTagFromCommandSet errors after GetCommandSet succeeds
 	conn, err := db.InitDB()
-	if err != nil {
-		t.Fatal(err)
-	}
+	requireNoErr(t, err, "unexpected error")
 	// Drop commands and command_set_tags to make mutations fail after GetCommandSet lookup
 	origInit2 := initDBFunc
 	initDBFunc = func() (*sql.DB, error) {
@@ -490,14 +536,17 @@ func TestCmdAllRemainingErrorBranches(t *testing.T) {
 		_, _ = c.Exec("CREATE TEMP TRIGGER block_cmd_del BEFORE DELETE ON commands BEGIN SELECT RAISE(ABORT, 'blocked'); END;")
 		return c, nil
 	}
-	if _, err := execCLI(t, "", "edit", "tagged", "-c", "echo 2"); err == nil {
-		t.Fatal("expected ReplaceCommands trigger error")
+	{
+		_, err := execCLI(t, "", "edit", "tagged", "-c", "echo 2")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "tag", "add", "tagged", "newtag"); err == nil {
-		t.Fatal("expected AddTag trigger error")
+	{
+		_, err := execCLI(t, "", "tag", "add", "tagged", "newtag")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "tag", "remove", "tagged", "ci"); err == nil {
-		t.Fatal("expected RemoveTag trigger error")
+	{
+		_, err := execCLI(t, "", "tag", "remove", "tagged", "ci")
+		requireErr(t, err, "expected error")
 	}
 	initDBFunc = origInit2
 	_ = conn.Close()
@@ -507,14 +556,17 @@ func TestCmdAllRemainingErrorBranches(t *testing.T) {
 	planUninstallFunc = func() ([]string, error) { return nil, errors.New("pu fail") }
 	uninstallFunc = func(bool) ([]string, error) { return nil, errors.New("u fail") }
 	getStatusFunc = func() (*install.Status, error) { return nil, errors.New("s fail") }
-	if _, err := execCLI(t, "", "uninstall", "--dry-run"); err == nil {
-		t.Fatal("expected planUninstall error")
+	{
+		_, err := execCLI(t, "", "uninstall", "--dry-run")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "uninstall", "--yes"); err == nil {
-		t.Fatal("expected uninstall error")
+	{
+		_, err := execCLI(t, "", "uninstall", "--yes")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "status"); err == nil {
-		t.Fatal("expected status error")
+	{
+		_, err := execCLI(t, "", "status")
+		requireErr(t, err, "expected error")
 	}
 	planUninstallFunc, uninstallFunc, getStatusFunc = origPU, origU, origS
 
@@ -522,13 +574,37 @@ func TestCmdAllRemainingErrorBranches(t *testing.T) {
 	profDir := filepath.Join(tmp, "whoami.json")
 	_ = os.RemoveAll(profDir)
 	_ = os.MkdirAll(filepath.Join(profDir, "sub"), 0o755)
-	if _, err := execCLI(t, "", "whoami"); err == nil {
-		t.Fatal("expected whoami get error")
+	{
+		_, err := execCLI(t, "", "whoami")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "whoami", "set", "-n", "Vox"); err == nil {
-		t.Fatal("expected whoami set error")
+	{
+		_, err := execCLI(t, "", "whoami", "set", "-n", "Vox")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := execCLI(t, "", "whoami", "clear"); err == nil {
-		t.Fatal("expected whoami clear error")
+	{
+		_, err := execCLI(t, "", "whoami", "clear")
+		requireErr(t, err, "expected error")
+	}
+}
+
+func requireNoErr(t *testing.T, err error, ctx string) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("%s: %v", ctx, err)
+	}
+}
+
+func requireErr(t *testing.T, err error, ctx string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("expected error: %s", ctx)
+	}
+}
+
+func requireTrue(t *testing.T, cond bool, ctx string) {
+	t.Helper()
+	if !cond {
+		t.Fatalf("assertion failed: %s", ctx)
 	}
 }

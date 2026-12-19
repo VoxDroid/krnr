@@ -44,8 +44,14 @@ var editCmd = &cobra.Command{
 			if cs == nil {
 				return fmt.Errorf("command set '%s' not found", args[0])
 			}
-			nextCmds := cmdsFlags
-			if len(nextCmds) == 0 {
+			var nextCmds []string
+			if cmd.Flags().Changed("command") {
+				for _, c := range cmdsFlags {
+					if t := strings.TrimSpace(c); t != "" {
+						nextCmds = append(nextCmds, t)
+					}
+				}
+			} else {
 				lines := make([]string, len(cs.Commands))
 				for i, c := range cs.Commands {
 					lines[i] = c.Command
@@ -59,6 +65,9 @@ var editCmd = &cobra.Command{
 						nextCmds = append(nextCmds, t)
 					}
 				}
+			}
+			if len(nextCmds) == 0 {
+				return fmt.Errorf("at least one non-empty command is required")
 			}
 			if err := repo.ReplaceCommands(cs.ID, nextCmds); err != nil {
 				return err
@@ -75,11 +84,18 @@ var deleteCmd = &cobra.Command{
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		yesFlag, _ := cmd.Flags().GetBool("yes")
-		if !yesFlag && !confirmPrompt(fmt.Sprintf("Delete '%s' permanently?", args[0])) {
-			_, _ = fmt.Fprintln(stdoutDst, "aborted")
-			return nil
-		}
 		return withRepo(func(_ *sql.DB, repo *registry.Repository) error {
+			cs, err := repo.GetCommandSetByName(args[0])
+			if err != nil {
+				return err
+			}
+			if cs == nil {
+				return fmt.Errorf("command set '%s' not found", args[0])
+			}
+			if !yesFlag && !confirmPrompt(fmt.Sprintf("Delete '%s' permanently?", args[0])) {
+				_, _ = fmt.Fprintln(stdoutDst, "aborted")
+				return nil
+			}
 			if err := repo.DeleteCommandSet(args[0]); err != nil {
 				return err
 			}

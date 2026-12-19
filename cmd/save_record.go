@@ -77,8 +77,9 @@ var recordCmd = &cobra.Command{
 		if len(cmds) == 0 {
 			return fmt.Errorf("no commands recorded")
 		}
+		prof, _, _ := user.GetProfile()
 		return withRepo(func(_ *sql.DB, repo *registry.Repository) error {
-			if _, err := repo.CreateCommandSet(name, strPtr(desc), nil, nil, cmds); err != nil {
+			if _, err := repo.CreateCommandSet(name, strPtr(desc), strPtr(prof.Name), strPtr(prof.Email), cmds); err != nil {
 				return err
 			}
 			_, _ = fmt.Fprintf(stdoutDst, "saved '%s' with %d commands\n", name, len(cmds))

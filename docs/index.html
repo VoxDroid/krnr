@@ -21,14 +21,15 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#top">Skip to content</a>
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand" href="#top">
-        <img src="assets/logo.png" alt="krnr 3D logo">
+        <img src="assets/logo.svg" alt="krnr 2D outlined logo">
         <span>krnr</span>
         <span class="brand-ver">v2.0.0</span>
       </a>
-      <nav class="nav-links" aria-label="Primary navigation">
+      <nav id="primaryNav" class="nav-links" aria-label="Primary navigation">
         <a href="#lab">Command Lab</a>
         <a href="#tui">TUI Workbench</a>
         <a href="#cli">CLI Reference</a>
@@ -37,6 +38,7 @@
         <a href="#development">Development</a>
       </nav>
       <div class="nav-actions">
+        <button id="navToggle" class="btn btn-sm nav-toggle" type="button" aria-expanded="false" aria-controls="primaryNav" aria-label="Toggle navigation menu">Menu</button>
         <button id="themeToggle" class="btn btn-sm" type="button" aria-label="Toggle color theme">Light Mode</button>
         <a class="btn btn-primary btn-sm" href="https://github.com/VoxDroid/krnr" target="_blank" rel="noopener">GitHub</a>
       </div>
@@ -59,13 +61,13 @@
             </div>
             <div class="hero-cta">
               <a class="btn btn-primary" href="#setup">Get Started</a>
-              <a class="btn" href="#cli">Explore 18 CLI Commands</a>
+              <a class="btn" href="#cli">Explore 23 CLI Commands</a>
               <a class="btn" href="https://github.com/VoxDroid/krnr/releases" target="_blank" rel="noopener">Releases</a>
             </div>
           </div>
           <div class="hero-visual">
-            <div class="hero-icon-wrap">
-              <img src="assets/logo.png" alt="krnr v2.0.0 3D machined icon rendered in Blender">
+            <div class="hero-shot-card">
+              <img src="assets/screenshots/tui-workbench.png" alt="krnr v2.0.0 interactive Bubble Tea split-pane TUI workbench">
             </div>
           </div>
         </div>
@@ -73,10 +75,10 @@
         <div class="stat-strip">
           <div class="stat-card">
             <div class="stat-val">100.00%</div>
-            <div class="stat-lbl">Go Statement &amp; LCOV Coverage</div>
+            <div class="stat-lbl">Lines, Branches, Regions &amp; Functions</div>
           </div>
           <div class="stat-card">
-            <div class="stat-val">18 Commands</div>
+            <div class="stat-val">23 Commands</div>
             <div class="stat-lbl">Consistent Cobra CLI Surface</div>
           </div>
           <div class="stat-card">
@@ -150,12 +152,12 @@
         </div>
 
         <div class="tab-bar" role="tablist" aria-label="TUI views">
-          <button class="tab-btn active" type="button" data-shot="workbench">Split Workbench</button>
-          <button class="tab-btn" type="button" data-shot="editor">Atomic Editor</button>
-          <button class="tab-btn" type="button" data-shot="runner">Live Runner</button>
-          <button class="tab-btn" type="button" data-shot="versions">Version History</button>
-          <button class="tab-btn" type="button" data-shot="tuigif">Animated TUI GIF</button>
-          <button class="tab-btn" type="button" data-shot="cligif">Animated CLI GIF</button>
+          <button class="tab-btn active" type="button" role="tab" aria-selected="true" tabindex="0" data-shot="workbench">Split Workbench</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="editor">Atomic Editor</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="runner">Live Runner</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="versions">Version History</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="tuigif">Animated TUI GIF</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="cligif">Animated CLI GIF</button>
         </div>
 
         <div class="shot-frame">
@@ -175,7 +177,7 @@
               <tbody>
                 <tr><td class="cmd-pill">j / k / Up / Down</td><td>Navigate command sets, versions, or palette items</td><td>Browse / Versions / Menu</td></tr>
                 <tr><td class="cmd-pill">Enter / r</td><td>Execute selected command set (opens parameter prompt if <code>{{param}}</code> detected)</td><td>ModeParams &rarr; ModeRun</td></tr>
-                <tr><td class="cmd-pill">/</td><td>Live fuzzy and <code>#tag</code> filter bar</td><td>ModeFilter</td></tr>
+                <tr><td class="cmd-pill">/</td><td>Live substring and <code>#tag</code> filter bar</td><td>ModeFilter</td></tr>
                 <tr><td class="cmd-pill">n / e</td><td>Create new or edit selected command set atomically (<code>Ctrl+S</code> saves)</td><td>ModeEditor</td></tr>
                 <tr><td class="cmd-pill">d</td><td>Delete selected command set or version</td><td>ModeConfirm [y/N] required</td></tr>
                 <tr><td class="cmd-pill">v</td><td>Open version history drawer with rollback (<code>r</code>) and delete (<code>d</code>)</td><td>ModeVersions &rarr; ModeConfirm</td></tr>
@@ -193,7 +195,7 @@
       <div class="container">
         <div class="section-head">
           <h2>Complete CLI Reference</h2>
-          <p>Search all 18 Cobra commands, flags, and examples. Every command shares the same SQLite WAL registry and security guardrails as the TUI.</p>
+          <p>Search all 23 runnable Cobra commands, flags, and examples. Every command shares the same SQLite WAL registry and security guardrails as the TUI.</p>
         </div>
         <div class="cli-controls">
           <input id="cliSearch" class="input" type="search" placeholder="Filter commands, flags, or categories (e.g. rollback, tag, --dry-run)...">

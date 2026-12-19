@@ -76,6 +76,11 @@ func (e *executorAdapter) execAndStream(ctx context.Context, cmdText string, rch
 	rOut, wOut := io.Pipe()
 	rIn, wIn := io.Pipe()
 	run.setStdin(wIn)
+	stopClose := context.AfterFunc(ctx, func() {
+		_ = rOut.Close()
+		_ = wIn.Close()
+	})
+	defer stopClose()
 
 	execErr := make(chan error, 1)
 	go func() {
@@ -115,19 +120,19 @@ func streamOutput(ctx context.Context, rOut io.ReadCloser, rchan chan<- RunEvent
 		select {
 		case <-ctx.Done():
 			_ = rOut.Close()
-			flushEscBuf(escBuf, rchan)
+			flushEscBuf(ctx, escBuf, rchan)
 			return
 		default:
 			n, err := rOut.Read(buf)
 			if n > 0 {
-				escBuf = emitChunkLines(escBuf+string(buf[:n]), rchan)
+				escBuf = emitChunkLines(ctx, escBuf+string(buf[:n]), rchan)
 			}
 			if err != nil {
-				if err != io.EOF {
-					rchan <- RunEvent{Err: err}
+				if err != io.EOF && ctx.Err() == nil {
+					sendEvent(ctx, rchan, RunEvent{Err: err})
 				}
 				_ = rOut.Close()
-				flushEscBuf(escBuf, rchan)
+				flushEscBuf(ctx, escBuf, rchan)
 				return
 			}
 		}
@@ -137,7 +142,7 @@ func streamOutput(ctx context.Context, rOut io.ReadCloser, rchan chan<- RunEvent
 // flushEscBuf emits any remaining data held in the escape-sequence carry
 // buffer. This is called when the stream ends (EOF or cancellation) to
 // ensure no trailing output is silently dropped.
-func flushEscBuf(escBuf string, rchan chan<- RunEvent) {
+func flushEscBuf(ctx context.Context, escBuf string, rchan chan<- RunEvent) {
 	if escBuf == "" {
 		return
 	}
@@ -145,30 +150,26 @@ func flushEscBuf(escBuf string, rchan chan<- RunEvent) {
 	if line == "" {
 		return
 	}
-	rchan <- RunEvent{Line: sanitize.RunOutput(line)}
+	sendEvent(ctx, rchan, RunEvent{Line: sanitize.RunOutput(line)})
 }
 
 // emitChunkLines splits a chunk into lines, sanitizes each, and sends them
 // to rchan. It returns any trailing incomplete escape sequence that should
 // be carried into the next read.
-func emitChunkLines(chunk string, rchan chan<- RunEvent) string {
+func emitChunkLines(ctx context.Context, chunk string, rchan chan<- RunEvent) string {
 	tail := trailingIncompleteEscape(chunk)
 	if tail != "" {
 		chunk = chunk[:len(chunk)-len(tail)]
 	}
 	parts := strings.SplitAfter(chunk, "\n")
-	var filtered []string
 	for _, p := range parts {
-		if p != "\n" {
-			filtered = append(filtered, p)
-		}
-	}
-	for _, p := range filtered {
 		line := strings.TrimRight(p, "\r\n")
 		if line == "" {
 			continue
 		}
-		rchan <- RunEvent{Line: sanitize.RunOutput(line)}
+		if !sendEvent(ctx, rchan, RunEvent{Line: sanitize.RunOutput(line)}) {
+			return ""
+		}
 	}
 	return tail
 }

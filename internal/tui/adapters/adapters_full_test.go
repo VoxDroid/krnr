@@ -18,9 +18,7 @@ func TestRegistryAdapterFull(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("KRNR_HOME", tmp)
 	conn, err := db.InitDB()
-	if err != nil {
-		t.Fatal(err)
-	}
+	requireNoErr(t, err, "unexpected error")
 	repo := registry.NewRepository(conn)
 	ad := NewRegistryAdapter(repo)
 	ctx := context.Background()
@@ -33,36 +31,29 @@ func TestRegistryAdapterFull(t *testing.T) {
 		AuthorEmail: "alice@example.com",
 		Commands:    []string{"echo 1", "echo 2"},
 	}
-	if err := ad.SaveCommandSet(ctx, cs); err != nil {
-		t.Fatalf("SaveCommandSet: %v", err)
-	}
+	requireNoErr(t, ad.SaveCommandSet(ctx, cs), "unexpected error")
 	// List
 	list, err := ad.ListCommandSets(ctx)
-	if err != nil || len(list) != 1 {
-		t.Fatalf("ListCommandSets: %v %v", list, err)
-	}
+	requireTrue(t, !(err != nil || len(list) != 1), "check failed")
 	// GetCommandSet found & not found
 	got, err := ad.GetCommandSet(ctx, "alpha")
-	if err != nil || len(got.Commands) != 2 {
-		t.Fatalf("GetCommandSet: %+v %v", got, err)
-	}
-	if _, err := ad.GetCommandSet(ctx, "missing"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("expected ErrNotFound, got %v", err)
+	requireTrue(t, !(err != nil || len(got.Commands) != 2), "check failed")
+	{
+		_, err := ad.GetCommandSet(ctx, "missing")
+		requireTrue(t, errors.Is(err, ErrNotFound), "expected error")
 	}
 	// GetCommands found & not found
 	cmds, err := ad.GetCommands(ctx, "alpha")
-	if err != nil || len(cmds) != 2 {
-		t.Fatalf("GetCommands: %v %v", cmds, err)
-	}
-	if _, err := ad.GetCommands(ctx, "missing"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("expected ErrNotFound, got %v", err)
+	requireTrue(t, !(err != nil || len(cmds) != 2), "check failed")
+	{
+		_, err := ad.GetCommands(ctx, "missing")
+		requireTrue(t, errors.Is(err, ErrNotFound), "expected error")
 	}
 	// ReplaceCommands found & not found
-	if err := ad.ReplaceCommands(ctx, "alpha", []string{"echo 3"}); err != nil {
-		t.Fatalf("ReplaceCommands: %v", err)
-	}
-	if err := ad.ReplaceCommands(ctx, "missing", []string{"echo x"}); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("expected ErrNotFound, got %v", err)
+	requireNoErr(t, ad.ReplaceCommands(ctx, "alpha", []string{"echo 3"}), "unexpected error")
+	{
+		err := ad.ReplaceCommands(ctx, "missing", []string{"echo x"})
+		requireTrue(t, !(!errors.Is(err, ErrNotFound)), "check failed")
 	}
 	// UpdateCommandSet found & not found
 	cs.Name = "alpha-v2"
@@ -70,63 +61,47 @@ func TestRegistryAdapterFull(t *testing.T) {
 	cs.AuthorName = "Bob"
 	cs.AuthorEmail = "bob@example.com"
 	cs.Tags = []string{"ops"}
-	if err := ad.UpdateCommandSet(ctx, "alpha", cs); err != nil {
-		t.Fatalf("UpdateCommandSet: %v", err)
-	}
-	if err := ad.UpdateCommandSet(ctx, "missing", cs); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("expected ErrNotFound, got %v", err)
+	requireNoErr(t, ad.UpdateCommandSet(ctx, "alpha", cs), "unexpected error")
+	{
+		err := ad.UpdateCommandSet(ctx, "missing", cs)
+		requireTrue(t, !(!errors.Is(err, ErrNotFound)), "check failed")
 	}
 	// UpdateCommandSetAndReplaceCommands found & not found
 	cs.Commands = []string{"echo 4"}
-	if err := ad.UpdateCommandSetAndReplaceCommands(ctx, "alpha-v2", cs); err != nil {
-		t.Fatalf("UpdateCommandSetAndReplaceCommands: %v", err)
-	}
-	if err := ad.UpdateCommandSetAndReplaceCommands(ctx, "missing", cs); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("expected ErrNotFound, got %v", err)
+	requireNoErr(t, ad.UpdateCommandSetAndReplaceCommands(ctx, "alpha-v2", cs), "unexpected error")
+	{
+		err := ad.UpdateCommandSetAndReplaceCommands(ctx, "missing", cs)
+		requireTrue(t, !(!errors.Is(err, ErrNotFound)), "check failed")
 	}
 	// Versions: list, apply, delete
 	vers, err := ad.ListVersionsByName(ctx, "alpha-v2")
-	if err != nil || len(vers) == 0 {
-		t.Fatalf("ListVersionsByName: %v %v", vers, err)
-	}
-	if err := ad.ApplyVersionByName(ctx, "alpha-v2", vers[len(vers)-1].Version); err != nil {
-		t.Fatalf("ApplyVersionByName: %v", err)
-	}
-	if err := ad.DeleteVersionByName(ctx, "alpha-v2", vers[0].Version); err != nil {
-		t.Fatalf("DeleteVersionByName: %v", err)
-	}
+	requireTrue(t, !(err != nil || len(vers) == 0), "check failed")
+	requireNoErr(t, ad.ApplyVersionByName(ctx, "alpha-v2", vers[len(vers)-1].Version), "unexpected error")
+	requireNoErr(t, ad.DeleteVersionByName(ctx, "alpha-v2", vers[0].Version), "unexpected error")
 	// DeleteCommandSet
-	if err := ad.DeleteCommandSet(ctx, "alpha-v2"); err != nil {
-		t.Fatalf("DeleteCommandSet: %v", err)
-	}
+	requireNoErr(t, ad.DeleteCommandSet(ctx, "alpha-v2"), "unexpected error")
 
 	// Close & DB error branches on closed DB
-	if err := ad.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
+	requireNoErr(t, ad.Close(), "unexpected error")
+	requireNoErr(t, (&RegistryAdapterImpl{}).Close(), "unexpected error")
+	{
+		_, err := ad.ListCommandSets(ctx)
+		requireErr(t, err, "expected error")
 	}
-	if err := (&RegistryAdapterImpl{}).Close(); err != nil {
-		t.Fatalf("Close nil: %v", err)
+	{
+		_, err := ad.GetCommandSet(ctx, "a")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := ad.ListCommandSets(ctx); err == nil {
-		t.Fatal("expected error on closed DB")
+	{
+		_, err := ad.GetCommands(ctx, "a")
+		requireErr(t, err, "expected error")
 	}
-	if _, err := ad.GetCommandSet(ctx, "a"); err == nil {
-		t.Fatal("expected error on closed DB")
-	}
-	if _, err := ad.GetCommands(ctx, "a"); err == nil {
-		t.Fatal("expected error on closed DB")
-	}
-	if err := ad.ReplaceCommands(ctx, "a", []string{"x"}); err == nil {
-		t.Fatal("expected error on closed DB")
-	}
-	if err := ad.UpdateCommandSet(ctx, "a", cs); err == nil {
-		t.Fatal("expected error on closed DB")
-	}
-	if err := ad.UpdateCommandSetAndReplaceCommands(ctx, "a", cs); err == nil {
-		t.Fatal("expected error on closed DB")
-	}
-	if _, err := ad.ListVersionsByName(ctx, "a"); err == nil {
-		t.Fatal("expected error on closed DB")
+	requireErr(t, ad.ReplaceCommands(ctx, "a", []string{"x"}), "expected error")
+	requireErr(t, ad.UpdateCommandSet(ctx, "a", cs), "expected error")
+	requireErr(t, ad.UpdateCommandSetAndReplaceCommands(ctx, "a", cs), "expected error")
+	{
+		_, err := ad.ListVersionsByName(ctx, "a")
+		requireErr(t, err, "expected error")
 	}
 }
 
@@ -134,46 +109,37 @@ func TestImportExportAndInstallerAdapters(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("KRNR_HOME", tmp)
 	conn, err := db.InitDB()
-	if err != nil {
-		t.Fatal(err)
-	}
+	requireNoErr(t, err, "unexpected error")
 	defer func() { _ = conn.Close() }()
 	repo := registry.NewRepository(conn)
-	if _, err := repo.CreateCommandSet("s1", nil, nil, nil, []string{"echo hi"}); err != nil {
-		t.Fatal(err)
+	{
+		_, err := repo.CreateCommandSet("s1", nil, nil, nil, []string{"echo hi"})
+		requireNoErr(t, err, "unexpected error")
 	}
 
 	ctx := context.Background()
 	ieNil := NewImportExportAdapter(nil)
-	if err := ieNil.Export(ctx, "s1", filepath.Join(tmp, "x.db")); err == nil {
-		t.Fatal("expected error with nil db")
-	}
+	requireErr(t, ieNil.Export(ctx, "s1", filepath.Join(tmp, "x.db")), "expected error")
 
 	ie := NewImportExportAdapter(conn)
 	setFile := filepath.Join(tmp, "set.db")
 	dbFile := filepath.Join(tmp, "full.db")
-	if err := ie.Export(ctx, "s1", setFile); err != nil {
-		t.Fatalf("Export set: %v", err)
-	}
-	if err := ie.Export(ctx, "", dbFile); err != nil {
-		t.Fatalf("Export db: %v", err)
-	}
-	if err := ie.ImportSet(ctx, setFile, "skip", true); err != nil {
-		t.Fatalf("ImportSet: %v", err)
-	}
+	requireNoErr(t, ie.Export(ctx, "s1", setFile), "unexpected error")
+	requireNoErr(t, ie.Export(ctx, "", dbFile), "unexpected error")
+	requireNoErr(t, ie.ImportSet(ctx, setFile, "skip", true), "unexpected error")
 	_ = conn.Close()
-	if err := ie.ImportDB(ctx, dbFile, true); err != nil {
-		t.Fatalf("ImportDB: %v", err)
-	}
+	requireNoErr(t, ie.ImportDB(ctx, dbFile, true), "unexpected error")
 
 	inst := NewInstallerAdapter()
 	srcBin := filepath.Join(tmp, "fakebin")
 	_ = os.WriteFile(srcBin, []byte("bin"), 0o755)
-	if _, err := inst.Install(ctx, install.Options{From: srcBin, Path: filepath.Join(tmp, "bin")}); err != nil {
-		t.Fatalf("Install: %v", err)
+	{
+		_, err := inst.Install(ctx, install.Options{From: srcBin, Path: filepath.Join(tmp, "bin")})
+		requireNoErr(t, err, "unexpected error")
 	}
-	if _, err := inst.Uninstall(ctx); err != nil {
-		t.Fatalf("Uninstall: %v", err)
+	{
+		_, err := inst.Uninstall(ctx)
+		requireNoErr(t, err, "unexpected error")
 	}
 }
 
@@ -192,8 +158,9 @@ func TestExecutorAdapterExtraBranches(t *testing.T) {
 	// runHandleImpl WriteInput when stdin is nil and non-nil, plus Cancel
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &runHandleImpl{ch: make(chan RunEvent), cancel: cancel}
-	if _, err := h.WriteInput([]byte("x")); err == nil {
-		t.Fatal("expected error when stdin is nil")
+	{
+		_, err := h.WriteInput([]byte("x"))
+		requireErr(t, err, "expected error")
 	}
 	r, w := io.Pipe()
 	h.setStdin(w)
@@ -212,18 +179,14 @@ func TestExecutorAdapterExtraBranches(t *testing.T) {
 	// Runner returning error
 	ad := NewExecutorAdapter(errRunner{})
 	rh, err := ad.Run(context.Background(), "t", []string{"fail"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	requireNoErr(t, err, "unexpected error")
 	var gotErr bool
 	for ev := range rh.Events() {
 		if ev.Err != nil {
 			gotErr = true
 		}
 	}
-	if !gotErr {
-		t.Fatal("expected error event")
-	}
+	requireTrue(t, !(!gotErr), "check failed")
 
 	// streamOutput with canceled ctx & read error
 	cctx, ccancel := context.WithCancel(context.Background())
@@ -233,36 +196,39 @@ func TestExecutorAdapterExtraBranches(t *testing.T) {
 
 	ch2 := make(chan RunEvent, 4)
 	streamOutput(context.Background(), errReader{}, ch2)
-	if ev := <-ch2; ev.Err == nil {
-		t.Fatal("expected read error event")
+	{
+		ev := <-ch2
+		requireTrue(t, !(ev.Err == nil), "check failed")
 	}
 
 	// flushEscBuf empty, whitespace-only, non-empty
 	ch3 := make(chan RunEvent, 4)
-	flushEscBuf("", ch3)
-	flushEscBuf("\r\n", ch3)
-	flushEscBuf("hello\r\n", ch3)
-	if ev := <-ch3; ev.Line != "hello" {
-		t.Fatalf("unexpected flushed line: %q", ev.Line)
+	flushEscBuf(context.Background(), "", ch3)
+	flushEscBuf(context.Background(), "\r\n", ch3)
+	flushEscBuf(context.Background(), "hello\r\n", ch3)
+	{
+		ev := <-ch3
+		requireTrue(t, !(ev.Line != "hello"), "check failed")
 	}
 
 	// emitChunkLines with blank lines and trailing incomplete escape
 	ch4 := make(chan RunEvent, 4)
-	tail := emitChunkLines("\n\r\nhi\n\x1b[3", ch4)
-	if tail != "\x1b[3" {
-		t.Fatalf("unexpected tail: %q", tail)
-	}
-	if ev := <-ch4; ev.Line != "hi" {
-		t.Fatalf("unexpected line: %q", ev.Line)
+	tail := emitChunkLines(context.Background(), "\n\r\nhi\n\x1b[3", ch4)
+	requireTrue(t, !(tail != "\x1b[3"), "check failed")
+	{
+		ev := <-ch4
+		requireTrue(t, !(ev.Line != "hi"), "check failed")
 	}
 
 	// trailingIncompleteEscape > 1024 bytes and single trailing ESC
-	if got := trailingIncompleteEscape("abc\x1b"); got != "\x1b" {
-		t.Fatalf("unexpected single ESC: %q", got)
+	{
+		got := trailingIncompleteEscape("abc\x1b")
+		requireTrue(t, !(got != "\x1b"), "check failed")
 	}
 	long := "\x1b" + strings.Repeat("a", 1200)
-	if got := trailingIncompleteEscape(long); len(got) != 1024 {
-		t.Fatalf("expected 1024 cap, got %d", len(got))
+	{
+		got := trailingIncompleteEscape(long)
+		requireTrue(t, !(len(got) != 1024), "check failed")
 	}
 }
 
@@ -270,7 +236,26 @@ func TestFDReaderRead(t *testing.T) {
 	fr := &fdReader{r: strings.NewReader("ok"), fd: 0}
 	buf := make([]byte, 2)
 	n, err := fr.Read(buf)
-	if err != nil || n != 2 || string(buf) != "ok" {
-		t.Fatalf("fdReader.Read: %d %q %v", n, string(buf), err)
+	requireTrue(t, !(err != nil || n != 2 || string(buf) != "ok"), "check failed")
+}
+
+func requireNoErr(t *testing.T, err error, ctx string) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("%s: %v", ctx, err)
+	}
+}
+
+func requireErr(t *testing.T, err error, ctx string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("expected error: %s", ctx)
+	}
+}
+
+func requireTrue(t *testing.T, cond bool, ctx string) {
+	t.Helper()
+	if !cond {
+		t.Fatalf("assertion failed: %s", ctx)
 	}
 }

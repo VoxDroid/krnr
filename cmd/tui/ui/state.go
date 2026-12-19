@@ -11,6 +11,7 @@ import (
 // ScreenMode represents the active finite-state screen in the TUI workbench.
 type ScreenMode int
 
+// Supported TUI screen modes.
 const (
 	ModeBrowse ScreenMode = iota
 	ModeFilter
@@ -27,6 +28,7 @@ const (
 // ConfirmKind identifies which destructive or high-impact action awaits confirmation.
 type ConfirmKind int
 
+// Supported confirmation dialog kinds.
 const (
 	ConfirmNone ConfirmKind = iota
 	ConfirmDeleteSet
@@ -39,6 +41,7 @@ const (
 // MenuAction identifies an item in the Actions command palette.
 type MenuAction int
 
+// Supported Actions palette entries.
 const (
 	MenuExportSet MenuAction = iota
 	MenuExportDB
